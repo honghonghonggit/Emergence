@@ -1,0 +1,90 @@
+# emergence
+
+단순한 규칙 몇 줄에서 복잡한 결과가 나오는 현상들을 직접 구현한 시뮬레이터 모음.
+Canvas와 `requestAnimationFrame`만 쓰고, 물리 엔진이나 시각화 라이브러리는 쓰지 않는다.
+
+**하나의 프로그램**이다. 상단 탭으로 시뮬레이션을 전환한다.
+
+---
+
+## 담긴 것
+
+| 시뮬레이션 | 방식 | 핵심 개념 | 스펙 | 상태 |
+|---|---|---|---|---|
+| N-body 중력 | 입자 | 만유인력, 수치적분 | [docs/nbody.md](./docs/nbody.md) | 진행 전 |
+| 오디오 비주얼라이저 | 입자 | Web Audio API, FFT | [docs/visualizer.md](./docs/visualizer.md) | 진행 전 |
+| 폴링 샌드 | 격자 | 셀룰러 오토마타 | [docs/falling-sand.md](./docs/falling-sand.md) | 진행 전 |
+| 반응확산 | 격자 | Gray-Scott, GLSL | [docs/reaction-diffusion.md](./docs/reaction-diffusion.md) | 진행 전 |
+
+**입자 방식**은 객체 리스트를 만들어 각자 위치·속도를 갖게 하고 도형으로 그린다.
+**격자 방식**은 2D 배열을 만들어 매 프레임 모든 칸을 갱신하고 픽셀로 그린다.
+
+---
+
+## 구조
+
+```
+emergence/
+├── index.html
+├── src/
+│   ├── main.js              셸 진입점
+│   ├── core/
+│   │   ├── canvas.js        캔버스 세팅, 리사이즈, DPR 대응
+│   │   ├── loop.js          프레임 루프, 일시정지, dt 관리
+│   │   ├── panel.js         컨트롤 패널 (config 선언에서 자동 생성)
+│   │   └── tabs.js          탭 전환, 시뮬레이션 생명주기 관리
+│   └── sims/
+│       ├── nbody.js
+│       ├── visualizer.js
+│       ├── falling-sand.js
+│       └── reaction-diffusion.js
+├── docs/                    시뮬레이션별 구현 스펙
+├── CLAUDE.md
+└── README.md
+```
+
+시뮬레이션은 전부 같은 인터페이스를 따른다. 셸은 어떤 시뮬레이션인지 모른 채
+`init` / `update` / `render` / `destroy`만 호출한다. 자세한 규약은 `CLAUDE.md` 참고.
+
+---
+
+## 실행
+
+```bash
+npm install
+npm run dev
+```
+
+로컬에서 쓰는 것이 주 목적이다. 배포는 선택 사항으로 두되,
+로컬 전용 API나 경로에 의존하지 않게 만들어서 나중에 배포가 가능한 상태는 유지한다.
+
+### 창처럼 띄우기
+
+주소창 없이 단독 창으로 실행:
+
+```
+chrome.exe --app=http://localhost:5173
+```
+
+---
+
+## 기술 스택
+
+- Vanilla JavaScript (ES 모듈)
+- Canvas 2D API / WebGL
+- Vite
+
+프레임워크, 물리 엔진, 시각화 라이브러리는 쓰지 않는다.
+계산과 렌더링을 직접 구현하는 것이 이 저장소의 목적이다.
+
+---
+
+## 완료 기준
+
+각 시뮬레이션은 아래를 모두 만족해야 "완료"로 친다.
+
+- [ ] 컨트롤 패널에서 주요 파라미터를 실시간 조절 가능
+- [ ] 마우스 인터랙션
+- [ ] 탭을 나갔다 돌아와도 정상 동작 (정리가 제대로 되는가)
+- [ ] 스크린샷 또는 GIF를 README에 첨부
+- [ ] `docs/`에 구현하면서 알게 된 것 추가 기록
