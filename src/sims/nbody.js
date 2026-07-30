@@ -16,6 +16,17 @@ export default function createNbody() {
   let w = 0;
   let h = 0;
 
+  // 잔상 색 문자열을 매 프레임 만들면 GC가 프레임을 튀게 한다. 값이 바뀔 때만 다시 만든다
+  let fadeAlpha = -1;
+  let fadeString = '';
+  function fadeColor(alpha) {
+    if (alpha !== fadeAlpha) {
+      fadeAlpha = alpha;
+      fadeString = `rgba(13, 15, 20, ${alpha})`;
+    }
+    return fadeString;
+  }
+
   const config = {
     G: {
       value: 200, min: 0, max: 600, step: 5,
@@ -45,6 +56,10 @@ export default function createNbody() {
       value: 1.5, min: 0, max: 12, step: 0.1,
       label: '시간 배속',
       hint: '0이면 정지. 궤도 하나를 몇 스텝으로 쪼개는지가 이 값으로 정해져서, 올릴수록 적분 오차가 드러난다',
+    },
+    trailFade: {
+      value: 0.12, min: 0.02, max: 1, step: 0.01,
+      label: '궤적 잔상', hint: '내리면 꼬리가 길게 남고, 1이면 꼬리 없이 매 프레임 지운다',
     },
     sizeScale: {
       value: 1.2, min: 0.3, max: 4, step: 0.1,
@@ -91,6 +106,10 @@ export default function createNbody() {
         ),
       );
     }
+
+    // Verlet의 첫 스텝은 이미 계산된 가속도에서 출발해야 한다.
+    // 여기서 안 채우면 첫 프레임만 가속도 0으로 직진한다
+    accelerate(values.G, values.softening);
   }
 
   /** 모든 쌍의 가속도. 작용·반작용이 짝이라 j>i만 돌면 계산량이 절반이다 */
@@ -139,22 +158,31 @@ export default function createNbody() {
       const step = dt * values.timeScale;
       if (step <= 0) return;
 
-      accelerate(values.G, values.softening);
-
-      // 전진 오일러. 위치를 "갱신되기 전" 속도로 옮기는 것이 핵심이다.
-      // 순서를 뒤집으면(먼저 속도 갱신) 반-암시적 오일러가 되어 에너지가 보존돼버려서,
-      // 이 단계에서 보려는 궤도 벌어짐이 나타나지 않는다
+      // Velocity Verlet.
+      // 속도를 갱신할 때 "이번 스텝 시작의 가속도"와 "끝의 가속도"를 평균낸다.
+      // 그래서 이전 가속도를 따로 들고 있어야 한다(oax/oay).
+      // 계산량은 오일러와 같다 — accelerate는 여전히 스텝당 한 번이다.
       for (let i = 0; i < bodies.length; i += 1) {
         const b = bodies[i];
-        b.x += b.vx * step;
-        b.y += b.vy * step;
-        b.vx += b.ax * step;
-        b.vy += b.ay * step;
+        b.x += b.vx * step + 0.5 * b.ax * step * step;
+        b.y += b.vy * step + 0.5 * b.ay * step * step;
+        b.oax = b.ax;
+        b.oay = b.ay;
+      }
+
+      accelerate(values.G, values.softening);
+
+      for (let i = 0; i < bodies.length; i += 1) {
+        const b = bodies[i];
+        b.vx += 0.5 * (b.oax + b.ax) * step;
+        b.vy += 0.5 * (b.oay + b.ay) * step;
       }
     },
 
     render(ctx, values) {
-      ctx.fillStyle = '#0d0f14';
+      // 배경을 반투명으로 덮으면 이전 프레임이 서서히 어두워지면서 꼬리가 남는다.
+      // 천체마다 좌표 히스토리를 들고 있는 것보다 훨씬 싸다
+      ctx.fillStyle = fadeColor(values.trailFade);
       ctx.fillRect(0, 0, w, h);
 
       for (let i = 0; i < bodies.length; i += 1) {
@@ -193,6 +221,9 @@ function makeBody(x, y, vx, vy, mass, t) {
     vy,
     ax: 0,
     ay: 0,
+    // Verlet은 이전 스텝의 가속도가 필요하다
+    oax: 0,
+    oay: 0,
     mass,
     // 면적 비례(√m)가 물리적으로는 맞지만, 중심별과 위성의 질량비가 수천 배라
     // 그러면 중심별이 안쪽 궤도를 통째로 덮어버린다. 세제곱근이 눈에 낫다
