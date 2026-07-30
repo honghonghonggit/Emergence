@@ -1,16 +1,17 @@
 import './style.css';
 import { createCanvas } from './core/canvas.js';
 import { createLoop } from './core/loop.js';
-import { readValues } from './core/config.js';
+import { createPanel } from './core/panel.js';
 import createDummy from './sims/dummy.js';
 
 const canvasEl = document.getElementById('canvas');
 const tabbar = document.getElementById('tabbar');
 const panel = document.getElementById('panel');
 
-// 2단계: 더미 하나를 직접 붙인다. 4단계에서 tabs.js가 이 배선을 가져간다.
+// 3단계: 더미 하나를 직접 붙인다. 4단계에서 tabs.js가 이 배선을 가져간다.
 const sim = createDummy();
-const values = readValues(sim.config);
+const panelUI = createPanel(panel);
+const values = panelUI.mount(sim);
 
 const canvas = createCanvas(canvasEl, (w, h) => sim.resize?.(w, h));
 const loop = createLoop((dt) => {
@@ -35,6 +36,9 @@ canvasEl.addEventListener('pointerleave', (e) => forward('leave', e));
 window.addEventListener('pointerup', (e) => forward('up', e));
 
 window.addEventListener('keydown', (e) => {
+  // 슬라이더를 키보드로 조절하는 중이면 그 키는 시뮬레이션 것이 아니다
+  if (e.target instanceof HTMLInputElement) return;
+
   if (e.code === 'Space') {
     e.preventDefault();
     loop.toggle();
@@ -43,10 +47,6 @@ window.addEventListener('keydown', (e) => {
   sim.onKey?.(e.key, e);
 });
 
-// ---- 자리표시자 (3·4단계에서 대체) ----
+// ---- 자리표시자 (4단계에서 tabs.js가 대체) ----
 
 tabbar.innerHTML = `<button class="tab" aria-selected="true">${sim.name}</button>`;
-panel.innerHTML = `
-  <h2 class="panel-title">컨트롤</h2>
-  <p class="panel-empty">3단계에서 슬라이더가 여기에 자동 생성됩니다.</p>
-`;

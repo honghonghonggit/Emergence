@@ -101,11 +101,108 @@ body {
 }
 
 .panel-title {
-  margin: 0 0 4px;
+  margin: 0 0 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
   font-size: 14px;
   font-weight: 600;
 }
 
 .panel-empty {
   color: var(--text-dim);
+}
+
+.panel-reset {
+  width: 100%;
+  margin-top: 8px;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  cursor: pointer;
+}
+
+.panel-reset:hover {
+  border-color: var(--text-dim);
+  color: var(--text);
+}
+
+/* ---- 슬라이더 한 줄 ---- */
+
+.ctrl {
+  margin-bottom: 18px;
+}
+
+.ctrl-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.ctrl-label {
+  cursor: pointer;
+}
+
+.ctrl-value {
+  /* 값이 바뀔 때 라벨이 흔들리지 않도록 폭이 일정한 숫자 글꼴 */
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--accent);
+}
+
+.ctrl-hint {
+  margin: 6px 0 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+
+input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 18px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px; /* (트랙 4px - 손잡이 14px) / 2 */
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+input[type='range']::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+input[type='range']::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+input[type='range']:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 4px;
 }

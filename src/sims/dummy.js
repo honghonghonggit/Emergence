@@ -48,11 +48,26 @@ export default function createDummy() {
 
       // 벽 밖으로 나간 만큼 되밀어 넣는다. 위치를 고정하지 않으면
       // 반지름을 키운 순간 벽에 파묻혀 방향이 매 프레임 뒤집힌다
-      if (x < r) { x = r; dx = Math.abs(dx); }
-      else if (x > w - r) { x = w - r; dx = -Math.abs(dx); }
+      if (2 * r >= w) {
+        // 원이 화면보다 넓으면 양쪽 벽에 동시에 걸려 매 프레임 덜덜 떨린다. 가운데 고정
+        x = w / 2;
+      } else if (x < r) {
+        x = r;
+        dx = Math.abs(dx);
+      } else if (x > w - r) {
+        x = w - r;
+        dx = -Math.abs(dx);
+      }
 
-      if (y < r) { y = r; dy = Math.abs(dy); }
-      else if (y > h - r) { y = h - r; dy = -Math.abs(dy); }
+      if (2 * r >= h) {
+        y = h / 2;
+      } else if (y < r) {
+        y = r;
+        dy = Math.abs(dy);
+      } else if (y > h - r) {
+        y = h - r;
+        dy = -Math.abs(dy);
+      }
     },
 
     render(ctx, config) {
