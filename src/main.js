@@ -39,8 +39,8 @@ canvasEl.addEventListener('pointerleave', (e) => forward('leave', e));
 window.addEventListener('pointerup', (e) => forward('up', e));
 
 window.addEventListener('keydown', (e) => {
-  // 슬라이더를 키보드로 조절하는 중이면 그 키는 시뮬레이션 것이 아니다
-  if (e.target instanceof HTMLInputElement) return;
+  // 패널 컨트롤을 키보드로 조작하는 중이면 그 키는 시뮬레이션 것이 아니다
+  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
 
   if (e.code === 'Space') {
     e.preventDefault();
