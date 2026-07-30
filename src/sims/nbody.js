@@ -7,32 +7,20 @@
 
 import { readValues } from '../core/config.js';
 import { PRESETS, buildPreset } from './nbody-presets.js';
-
-const TAU = Math.PI * 2;
+import { createRenderer } from './nbody-render.js';
 
 export default function createNbody() {
+  const renderer = createRenderer();
+
+  // 드래그 상태를 객체 하나에 담아 재사용한다. 매 프레임 렌더러에 넘기므로
+  // 여기서 객체를 새로 만들면 프레임 루프에서 할당이 생긴다
+  const drag = { active: false, x: 0, y: 0, toX: 0, toY: 0 };
+
   // 천체는 spawn에서 한 번만 만든다. 프레임 루프 안에서는 절대 새로 만들지 않는다
   const bodies = [];
   let w = 0;
   let h = 0;
 
-  // 드래그로 천체를 던지는 중일 때의 시작점. null이면 드래그 중이 아니다
-  let dragX = 0;
-  let dragY = 0;
-  let dragToX = 0;
-  let dragToY = 0;
-  let dragging = false;
-
-  // 잔상 색 문자열을 매 프레임 만들면 GC가 프레임을 튀게 한다. 값이 바뀔 때만 다시 만든다
-  let fadeAlpha = -1;
-  let fadeString = '';
-  function fadeColor(alpha) {
-    if (alpha !== fadeAlpha) {
-      fadeAlpha = alpha;
-      fadeString = `rgba(13, 15, 20, ${alpha})`;
-    }
-    return fadeString;
-  }
 
   const config = {
     preset: {
@@ -70,8 +58,28 @@ export default function createNbody() {
       hint: '0이면 정지. 궤도 하나를 몇 스텝으로 쪼개는지가 이 값으로 정해져서, 올릴수록 적분 오차가 드러난다',
     },
     trailFade: {
-      value: 0.12, min: 0.02, max: 1, step: 0.01,
+      value: 0.06, min: 0.01, max: 1, step: 0.01,
       label: '궤적 잔상', hint: '내리면 꼬리가 길게 남고, 1이면 꼬리 없이 매 프레임 지운다',
+    },
+    trailBrightness: {
+      value: 0.75, min: 0, max: 1.5, step: 0.05,
+      label: '궤적 밝기', hint: '0이면 꼬리가 안 보인다. 올리면 궤도 자체가 빛나는 띠가 된다',
+    },
+    glowScale: {
+      value: 3.5, min: 1, max: 10, step: 0.1,
+      label: '발광 크기', hint: '천체 반지름의 몇 배까지 빛이 번지는지. 올리면 뿌옇게 뭉친다',
+    },
+    flare: {
+      value: 0.35, min: 0, max: 1, step: 0.05,
+      label: '별 섬광', hint: '무거운 별에 붙는 십자 빛. 0이면 끈다',
+    },
+    nebula: {
+      value: 0.7, min: 0, max: 2, step: 0.05,
+      label: '성운 밝기', hint: '배경 구름의 진하기. 0이면 검은 우주가 된다',
+    },
+    starCount: {
+      value: 900, min: 0, max: 3000, step: 50,
+      label: '배경 별', hint: '멀리 있는 붙박이 별의 수. 바꾸면 배경을 다시 그린다',
     },
     sizeScale: {
       value: 1.2, min: 0.3, max: 4, step: 0.1,
@@ -106,6 +114,9 @@ export default function createNbody() {
     // Verlet의 첫 스텝은 이미 계산된 가속도에서 출발해야 한다.
     // 여기서 안 채우면 첫 프레임만 가속도 0으로 직진한다
     accelerate(values.G, values.softening);
+
+    // 이전 배치의 꼬리가 남아 있으면 새 궤도와 섞여 보인다
+    renderer.clearTrail();
   }
 
   /** 모든 쌍의 가속도. 작용·반작용이 짝이라 j>i만 돌면 계산량이 절반이다 */
@@ -194,43 +205,7 @@ export default function createNbody() {
     },
 
     render(ctx, values) {
-      // 배경을 반투명으로 덮으면 이전 프레임이 서서히 어두워지면서 꼬리가 남는다.
-      // 천체마다 좌표 히스토리를 들고 있는 것보다 훨씬 싸다
-      ctx.fillStyle = fadeColor(values.trailFade);
-      ctx.fillRect(0, 0, w, h);
-
-      for (let i = 0; i < bodies.length; i += 1) {
-        const b = bodies[i];
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, b.r * values.sizeScale, 0, TAU);
-        ctx.fillStyle = b.color;
-        ctx.fill();
-      }
-
-      if (values.showVectors) {
-        ctx.strokeStyle = 'rgba(110, 168, 255, 0.5)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        for (let i = 0; i < bodies.length; i += 1) {
-          const b = bodies[i];
-          ctx.moveTo(b.x, b.y);
-          ctx.lineTo(b.x + b.vx * values.vectorScale, b.y + b.vy * values.vectorScale);
-        }
-        ctx.stroke();
-      }
-
-      if (dragging) {
-        ctx.strokeStyle = '#ffa657';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(dragX, dragY);
-        ctx.lineTo(dragToX, dragToY);
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(dragX, dragY, Math.cbrt(values.throwMass) * 1.6 * values.sizeScale, 0, TAU);
-        ctx.stroke();
-      }
+      renderer.render(ctx, w, h, bodies, values, drag);
     },
 
     resize(width, height) {
@@ -261,32 +236,32 @@ export default function createNbody() {
       }
 
       if (type === 'down' && event.button === 0) {
-        dragging = true;
-        dragX = x;
-        dragY = y;
-        dragToX = x;
-        dragToY = y;
+        drag.active = true;
+        drag.x = x;
+        drag.y = y;
+        drag.toX = x;
+        drag.toY = y;
         return;
       }
 
-      if (!dragging) return;
+      if (!drag.active) return;
 
       if (type === 'move') {
-        dragToX = x;
-        dragToY = y;
+        drag.toX = x;
+        drag.toY = y;
         return;
       }
 
       // leave에서는 던지지 않는다. up은 window에서 받으므로 캔버스 밖에서 놓아도 들어온다
       if (type === 'up') {
-        dragging = false;
+        drag.active = false;
         // 드래그 방향이 곧 초기 속도 방향. 길이가 속력이 된다
         bodies.push(
           makeBody(
-            dragX,
-            dragY,
-            (dragToX - dragX) * values.throwSpeed,
-            (dragToY - dragY) * values.throwSpeed,
+            drag.x,
+            drag.y,
+            (drag.toX - drag.x) * values.throwSpeed,
+            (drag.toY - drag.y) * values.throwSpeed,
             values.throwMass,
             1,
           ),
@@ -301,6 +276,7 @@ export default function createNbody() {
 
     destroy() {
       bodies.length = 0;
+      renderer.destroy();
     },
   };
 }
@@ -317,6 +293,8 @@ function makeBody(x, y, vx, vy, mass, t) {
     oax: 0,
     oay: 0,
     mass,
+    // 렌더러가 발광 스프라이트를 고르는 데 쓴다
+    t,
     // 면적 비례(√m)가 물리적으로는 맞지만, 중심별과 위성의 질량비가 수천 배라
     // 그러면 중심별이 안쪽 궤도를 통째로 덮어버린다. 세제곱근이 눈에 낫다
     r: Math.cbrt(mass) * 1.6,

@@ -37,6 +37,7 @@ emergence/
 │       ├── registry.js      시뮬레이션 목록 (셸이 아는 유일한 시뮬 정보)
 │       ├── nbody.js
 │       ├── nbody-presets.js 초기 배치들
+│       ├── nbody-render.js  배경·궤적·발광 레이어
 │       ├── visualizer.js
 │       ├── falling-sand.js
 │       └── reaction-diffusion.js
