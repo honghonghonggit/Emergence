@@ -67,12 +67,15 @@ export function createTabs({ root, entries, canvas, panel, loop }) {
       current?.resize?.(width, height);
     },
 
+    // 입력 콜백에도 현재 값 객체를 넘긴다. 던지는 속도나 R 초기화처럼
+    // 입력 처리에 config가 필요한 경우가 있는데, 시뮬레이션이 값 객체를
+    // 따로 보관하면 패널이 재사용하는 객체와 어긋날 수 있다
     pointer(type, x, y, event) {
-      current?.onPointer?.(type, x, y, event);
+      current?.onPointer?.(type, x, y, event, values);
     },
 
     key(key, event) {
-      current?.onKey?.(key, event);
+      current?.onKey?.(key, event, values);
     },
 
     destroy() {

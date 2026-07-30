@@ -1,17 +1,24 @@
 import { readValues } from './config.js';
 
 /**
- * config 선언을 읽어 슬라이더를 만든다.
+ * config 선언을 읽어 컨트롤을 만든다.
  *
- * 패널은 값 객체를 소유하고, 슬라이더가 움직이면 그 객체의 필드만 갱신한다.
+ * 패널은 값 객체를 소유하고, 컨트롤이 움직이면 그 객체의 필드만 갱신한다.
  * 시뮬레이션은 매 프레임 같은 객체를 받으므로, 프레임 루프 안에서 객체가 새로 생기지 않는다.
+ *
+ * 선언 모양으로 어떤 컨트롤인지 정해진다.
+ *   options 배열이 있으면  → 드롭다운
+ *   value가 true/false면   → 체크박스
+ *   그 외(숫자)            → 슬라이더
  */
 export function createPanel(root) {
   let values = {};
+  const setters = new Map();
 
   function clear() {
     root.replaceChildren();
     values = {};
+    setters.clear();
   }
 
   /** 시뮬레이션 하나를 붙인다. 이전 내용은 버린다. 반환값이 update/render에 넘길 값 객체 */
@@ -34,31 +41,33 @@ export function createPanel(root) {
     }
 
     for (const [key, spec] of entries) {
-      root.append(buildRow(key, spec, values, sim));
+      const { row, set } = buildRow(key, spec, values, sim);
+      setters.set(key, set);
+      root.append(row);
     }
 
     const reset = document.createElement('button');
     reset.className = 'panel-reset';
     reset.textContent = '기본값으로';
     reset.addEventListener('click', () => {
-      for (const [key, spec] of entries) {
-        setValue(key, spec.value);
-      }
+      for (const [key, spec] of entries) setters.get(key)(spec.value);
     });
     root.append(reset);
 
     return values;
   }
 
-  /** 슬라이더와 값 객체를 함께 갱신한다. 리셋 버튼과 외부 호출이 같은 경로를 쓰도록 */
-  function setValue(key, next) {
-    const row = root.querySelector(`[data-key="${key}"]`);
-    if (!row) return;
-    row.querySelector('input').value = next;
-    row.querySelector('input').dispatchEvent(new Event('input'));
-  }
-
-  return { mount, clear, get values() { return values; } };
+  return {
+    mount,
+    clear,
+    /** 시뮬레이션이 스스로 바꾼 값을 패널에 되돌려 반영할 때 쓴다 */
+    set(key, next) {
+      setters.get(key)?.(next);
+    },
+    get values() {
+      return values;
+    },
+  };
 }
 
 function buildRow(key, spec, values, sim) {
@@ -73,12 +82,37 @@ function buildRow(key, spec, values, sim) {
   label.className = 'ctrl-label';
   label.textContent = spec.label ?? key;
   label.htmlFor = `ctrl-${key}`;
+  head.append(label);
 
+  // 값을 실제로 반영하는 단 하나의 경로. 컨트롤 조작과 외부 set이 같은 길을 탄다
+  function commit(next) {
+    values[key] = next;
+    sim.onConfigChange?.(key, next, values);
+  }
+
+  const built = spec.options
+    ? buildSelect(key, spec, commit)
+    : typeof spec.value === 'boolean'
+      ? buildToggle(key, spec, commit)
+      : buildRange(key, spec, commit, head);
+
+  row.append(head, built.el);
+
+  if (spec.hint) {
+    const hint = document.createElement('p');
+    hint.className = 'ctrl-hint';
+    hint.textContent = spec.hint;
+    row.append(hint);
+  }
+
+  return { row, set: built.set };
+}
+
+function buildRange(key, spec, commit, head) {
   const readout = document.createElement('span');
   readout.className = 'ctrl-value';
   readout.textContent = format(spec.value, spec.step);
-
-  head.append(label, readout);
+  head.append(readout);
 
   const input = document.createElement('input');
   input.type = 'range';
@@ -90,22 +124,66 @@ function buildRow(key, spec, values, sim) {
 
   input.addEventListener('input', () => {
     const next = Number(input.value);
-    values[key] = next;
     readout.textContent = format(next, spec.step);
-    // 파라미터 변경에 재계산이 필요한 시뮬레이션을 위한 훅 (예: 입자 수 변경)
-    sim.onConfigChange?.(key, next, values);
+    commit(next);
   });
 
-  row.append(head, input);
+  return {
+    el: input,
+    set(next) {
+      input.value = next;
+      readout.textContent = format(Number(input.value), spec.step);
+      commit(Number(input.value));
+    },
+  };
+}
 
-  if (spec.hint) {
-    const hint = document.createElement('p');
-    hint.className = 'ctrl-hint';
-    hint.textContent = spec.hint;
-    row.append(hint);
+function buildSelect(key, spec, commit) {
+  const select = document.createElement('select');
+  select.className = 'ctrl-select';
+  select.id = `ctrl-${key}`;
+
+  for (const option of spec.options) {
+    const el = document.createElement('option');
+    el.value = option.value;
+    el.textContent = option.label ?? option.value;
+    select.append(el);
   }
+  select.value = spec.value;
 
-  return row;
+  select.addEventListener('change', () => commit(select.value));
+
+  return {
+    el: select,
+    set(next) {
+      select.value = next;
+      commit(select.value);
+    },
+  };
+}
+
+function buildToggle(key, spec, commit) {
+  const wrap = document.createElement('label');
+  wrap.className = 'ctrl-toggle';
+
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.id = `ctrl-${key}`;
+  input.checked = spec.value;
+
+  const text = document.createElement('span');
+  text.textContent = spec.on ?? '켜기';
+
+  wrap.append(input, text);
+  input.addEventListener('change', () => commit(input.checked));
+
+  return {
+    el: wrap,
+    set(next) {
+      input.checked = next;
+      commit(input.checked);
+    },
+  };
 }
 
 /** step이 소수면 그 자릿수에 맞춰 표시한다. 0.05 step에서 "0.30000000000000004"가 뜨는 걸 막는다 */

@@ -31,6 +31,8 @@ function forward(type, e) {
 }
 
 canvasEl.addEventListener('pointerdown', (e) => forward('down', e));
+// 우클릭을 시뮬레이션이 쓰려면 브라우저 기본 메뉴를 막아야 한다
+canvasEl.addEventListener('contextmenu', (e) => e.preventDefault());
 canvasEl.addEventListener('pointermove', (e) => forward('move', e));
 canvasEl.addEventListener('pointerleave', (e) => forward('leave', e));
 // up은 캔버스 밖에서 손을 떼도 잡아야 하므로 window에 건다

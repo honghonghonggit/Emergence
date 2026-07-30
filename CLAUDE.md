@@ -56,8 +56,8 @@ export default function createNbody() {
     render(ctx, config) {},        // 그리기
     resize(width, height) {},      // 캔버스 크기 변경 시
     destroy() {},                  // 탭 이탈 시. 리소스 정리
-    onPointer(type, x, y, event) {}, // down / move / up / leave
-    onKey(key, event) {},
+    onPointer(type, x, y, event, config) {}, // down / move / up / leave
+    onKey(key, event, config) {},
     onConfigChange(key, value, config) {}, // 선택. 아래 참고
   };
 }
@@ -75,6 +75,13 @@ export default function createNbody() {
 `onPointer`의 좌표는 캔버스 좌상단 기준 CSS 픽셀이다. DPR 배율은 셸이 이미 걸어뒀으므로
 시뮬레이션은 고해상도 화면인지 신경 쓰지 않는다.
 
+두 콜백 모두 마지막 인자로 현재 config 값 객체를 받는다. 던지는 속도나 `R` 초기화처럼
+입력 처리에 파라미터가 필요한 경우가 있는데, 값 객체를 따로 보관해두면 패널이
+재사용하는 객체와 어긋날 수 있어서 그때그때 넘겨준다.
+
+`up`은 window에서 받으므로 캔버스 밖에서 손을 떼도 들어온다. `leave`는 커서가
+캔버스를 벗어난 것일 뿐이라 드래그가 끝났다는 뜻이 아니다.
+
 Web Audio, WebGL 리소스처럼 시뮬레이션만 아는 것은 `destroy()`에서 직접 정리한다.
 
 이 형태가 실제 구현에 안 맞으면 바꿔도 된다. 다만 **바꾸기 전에 왜 바꾸는지 설명하고,
@@ -87,6 +94,14 @@ Web Audio, WebGL 리소스처럼 시뮬레이션만 아는 것은 `destroy()`에
 `config` 밖에 튜닝 대상 숫자가 흩어져 있으면 이 프로젝트는 실패한다.
 
 `hint`에는 값을 올리면/내리면 어떻게 되는지를 적는다. 기본값만 적지 않는다.
+
+컨트롤 종류는 선언 모양으로 정해진다. 패널에 따로 알려줄 것이 없다.
+
+```js
+speed:  { value: 220, min: 0, max: 900, step: 10 }          // 슬라이더
+preset: { value: 'disk', options: [{ value, label }, ...] } // 드롭다운
+grid:   { value: false, on: '격자 표시' }                    // 체크박스
+```
 
 새 파라미터를 추가하면 사용자에게 무엇이 생겼는지 알려준다.
 

@@ -1,12 +1,12 @@
 /**
  * N-body 중력.
  *
- * 2단계: 모든 쌍의 만유인력 + softening, 전진 오일러 적분.
- * 오일러는 매 스텝 에너지를 조금씩 더하므로 궤도가 서서히 바깥으로 벌어진다.
- * 이것을 눈으로 확인한 뒤 3단계에서 Verlet으로 교체한다.
+ * 모든 쌍의 만유인력을 Velocity Verlet으로 적분한다. O(N²)라 천체 수가 늘면 느려진다.
+ * 궤적은 좌표 히스토리 대신 배경을 반투명으로 덮어서 만든다.
  */
 
 import { readValues } from '../core/config.js';
+import { PRESETS, buildPreset } from './nbody-presets.js';
 
 const TAU = Math.PI * 2;
 
@@ -15,6 +15,13 @@ export default function createNbody() {
   const bodies = [];
   let w = 0;
   let h = 0;
+
+  // 드래그로 천체를 던지는 중일 때의 시작점. null이면 드래그 중이 아니다
+  let dragX = 0;
+  let dragY = 0;
+  let dragToX = 0;
+  let dragToY = 0;
+  let dragging = false;
 
   // 잔상 색 문자열을 매 프레임 만들면 GC가 프레임을 튀게 한다. 값이 바뀔 때만 다시 만든다
   let fadeAlpha = -1;
@@ -28,21 +35,26 @@ export default function createNbody() {
   }
 
   const config = {
+    preset: {
+      value: 'disk', options: PRESETS,
+      label: '프리셋', hint: '바꾸면 배치를 처음부터 다시 만든다',
+    },
     G: {
       value: 200, min: 0, max: 600, step: 5,
       label: '중력 상수', hint: '올리면 강하게 끌려 궤도가 조여지고, 내리면 흩어져 날아간다',
     },
     bodyCount: {
-      value: 120, min: 2, max: 500, step: 1,
+      value: 120, min: 3, max: 500, step: 1,
       label: '천체 수', hint: '바꾸면 배치를 다시 만든다. 300 넘으면 느려질 수 있음',
     },
     centralMass: {
       value: 8000, min: 0, max: 40000, step: 100,
-      label: '중심 질량', hint: '0이면 중심별 없이 서로만 끌어당긴다. 올리면 궤도가 빨라진다',
+      label: '중심 질량', hint: '프리셋에 따라 중심별 하나 또는 여럿이 나눠 갖는다. 올리면 궤도가 빨라진다',
     },
     massMax: {
-      value: 40, min: 2, max: 300, step: 1,
-      label: '위성 질량 상한', hint: '올리면 무거운 위성이 섞여 서로를 흔든다',
+      value: 8, min: 2, max: 300, step: 1,
+      label: '위성 질량 상한',
+      hint: '위성 총질량이 중심 질량의 5%를 넘기 시작하면 서로 흔들어 원반이 무너진다. 40쯤부터 눈에 띄게 흩어진다',
     },
     softening: {
       value: 6, min: 0.5, max: 60, step: 0.5,
@@ -50,7 +62,7 @@ export default function createNbody() {
     },
     diskSpread: {
       value: 0.42, min: 0.12, max: 0.5, step: 0.01,
-      label: '원반 크기', hint: '위성이 퍼지는 반지름. 화면 짧은 변에 대한 비율',
+      label: '배치 크기', hint: '초기 배치가 퍼지는 반지름. 화면 짧은 변에 대한 비율',
     },
     timeScale: {
       value: 1.5, min: 0, max: 12, step: 0.1,
@@ -65,46 +77,30 @@ export default function createNbody() {
       value: 1.2, min: 0.3, max: 4, step: 0.1,
       label: '크기 배율', hint: '질량은 그대로 두고 그리는 크기만 바꾼다',
     },
+    throwMass: {
+      value: 300, min: 1, max: 8000, step: 10,
+      label: '던질 천체 질량', hint: '드래그로 만들 천체의 질량. 크게 하면 기존 궤도를 통째로 헝클어뜨린다',
+    },
+    throwSpeed: {
+      value: 2, min: 0.2, max: 10, step: 0.1,
+      label: '던지는 속도', hint: '드래그 길이를 속도로 바꾸는 배율',
+    },
+    showVectors: {
+      value: false, on: '속도 벡터 표시',
+      label: '속도 벡터', hint: '각 천체가 다음에 어디로 갈지를 선으로 그린다',
+    },
+    vectorScale: {
+      value: 0.2, min: 0.02, max: 1, step: 0.02,
+      label: '벡터 길이', hint: '속도 벡터를 몇 초 뒤 위치까지 그릴지',
+    },
   };
 
-  /**
-   * 중심별 하나 + 원 궤도 위성들.
-   * 접선 속도가 √(G·M/r)일 때 원 궤도가 된다. 무작위로 흩뿌리면 한 덩어리로
-   * 뭉쳐버려서 궤도가 벌어지는지 아닌지를 볼 수가 없다.
-   */
   function spawn(values) {
     bodies.length = 0;
-
-    const cx = w / 2;
-    const cy = h / 2;
-    const outer = Math.min(w, h) * values.diskSpread;
-    const inner = outer * 0.15;
-
-    if (values.centralMass > 0) {
-      bodies.push(makeBody(cx, cy, 0, 0, values.centralMass, 1));
-    }
-
-    const satellites = values.bodyCount - bodies.length;
-    for (let i = 0; i < satellites; i += 1) {
-      const angle = Math.random() * TAU;
-      // 반지름을 균등하게 뽑으면 안쪽이 빽빽해진다. 제곱근을 씌워야 면적당 밀도가 고르다
-      const r = inner + (outer - inner) * Math.sqrt(Math.random());
-
-      // 무거운 천체는 드물고 가벼운 것이 많은 분포
-      const t = Math.random() ** 2;
-      const mass = 1 + t * (values.massMax - 1);
-
-      const speed = Math.sqrt((values.G * values.centralMass) / r);
-      bodies.push(
-        makeBody(
-          cx + Math.cos(angle) * r,
-          cy + Math.sin(angle) * r,
-          -Math.sin(angle) * speed, // 접선 방향
-          Math.cos(angle) * speed,
-          mass,
-          t,
-        ),
-      );
+    const specs = buildPreset(values.preset, w, h, values);
+    for (let i = 0; i < specs.length; i += 1) {
+      const s = specs[i];
+      bodies.push(makeBody(s.x, s.y, s.vx, s.vy, s.mass, s.t));
     }
 
     // Verlet의 첫 스텝은 이미 계산된 가속도에서 출발해야 한다.
@@ -141,6 +137,24 @@ export default function createNbody() {
         b.ay -= s * a.mass * dy;
       }
     }
+  }
+
+  /** 클릭 지점에서 가장 가까운 천체. 반지름에 여유를 둬서 작은 점도 집을 수 있게 한다 */
+  function pickBody(px, py, sizeScale) {
+    let best = -1;
+    let bestD2 = Infinity;
+    for (let i = 0; i < bodies.length; i += 1) {
+      const b = bodies[i];
+      const dx = b.x - px;
+      const dy = b.y - py;
+      const d2 = dx * dx + dy * dy;
+      const reach = b.r * sizeScale + 12;
+      if (d2 < reach * reach && d2 < bestD2) {
+        bestD2 = d2;
+        best = i;
+      }
+    }
+    return best;
   }
 
   return {
@@ -192,6 +206,31 @@ export default function createNbody() {
         ctx.fillStyle = b.color;
         ctx.fill();
       }
+
+      if (values.showVectors) {
+        ctx.strokeStyle = 'rgba(110, 168, 255, 0.5)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let i = 0; i < bodies.length; i += 1) {
+          const b = bodies[i];
+          ctx.moveTo(b.x, b.y);
+          ctx.lineTo(b.x + b.vx * values.vectorScale, b.y + b.vy * values.vectorScale);
+        }
+        ctx.stroke();
+      }
+
+      if (dragging) {
+        ctx.strokeStyle = '#ffa657';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(dragX, dragY);
+        ctx.lineTo(dragToX, dragToY);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(dragX, dragY, Math.cbrt(values.throwMass) * 1.6 * values.sizeScale, 0, TAU);
+        ctx.stroke();
+      }
     },
 
     resize(width, height) {
@@ -202,9 +241,62 @@ export default function createNbody() {
     onConfigChange(key, value, values) {
       // 배치를 다시 만들어야 반영되는 것들. G나 softening은 진행 중인 궤도에
       // 바로 작용하는 편이 더 볼만해서 일부러 다시 만들지 않는다
-      if (key === 'bodyCount' || key === 'centralMass' || key === 'massMax' || key === 'diskSpread') {
+      if (
+        key === 'preset' ||
+        key === 'bodyCount' ||
+        key === 'centralMass' ||
+        key === 'massMax' ||
+        key === 'diskSpread'
+      ) {
         spawn(values);
       }
+    },
+
+    onPointer(type, x, y, event, values) {
+      // 우클릭은 근처 천체 삭제
+      if (type === 'down' && event.button === 2) {
+        const hit = pickBody(x, y, values.sizeScale);
+        if (hit >= 0) bodies.splice(hit, 1);
+        return;
+      }
+
+      if (type === 'down' && event.button === 0) {
+        dragging = true;
+        dragX = x;
+        dragY = y;
+        dragToX = x;
+        dragToY = y;
+        return;
+      }
+
+      if (!dragging) return;
+
+      if (type === 'move') {
+        dragToX = x;
+        dragToY = y;
+        return;
+      }
+
+      // leave에서는 던지지 않는다. up은 window에서 받으므로 캔버스 밖에서 놓아도 들어온다
+      if (type === 'up') {
+        dragging = false;
+        // 드래그 방향이 곧 초기 속도 방향. 길이가 속력이 된다
+        bodies.push(
+          makeBody(
+            dragX,
+            dragY,
+            (dragToX - dragX) * values.throwSpeed,
+            (dragToY - dragY) * values.throwSpeed,
+            values.throwMass,
+            1,
+          ),
+        );
+        accelerate(values.G, values.softening);
+      }
+    },
+
+    onKey(key, event, values) {
+      if (key === 'r' || key === 'R') spawn(values);
     },
 
     destroy() {
