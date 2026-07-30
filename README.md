@@ -34,6 +34,7 @@ emergence/
 │   │   ├── panel.js         컨트롤 패널 (config 선언에서 자동 생성)
 │   │   └── tabs.js          탭 전환, 시뮬레이션 생명주기 관리
 │   └── sims/
+│       ├── registry.js      시뮬레이션 목록 (셸이 아는 유일한 시뮬 정보)
 │       ├── nbody.js
 │       ├── visualizer.js
 │       ├── falling-sand.js

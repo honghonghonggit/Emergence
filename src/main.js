@@ -2,31 +2,32 @@ import './style.css';
 import { createCanvas } from './core/canvas.js';
 import { createLoop } from './core/loop.js';
 import { createPanel } from './core/panel.js';
-import createDummy from './sims/dummy.js';
+import { createTabs } from './core/tabs.js';
+import { sims } from './sims/registry.js';
 
 const canvasEl = document.getElementById('canvas');
-const tabbar = document.getElementById('tabbar');
-const panel = document.getElementById('panel');
 
-// 3단계: 더미 하나를 직접 붙인다. 4단계에서 tabs.js가 이 배선을 가져간다.
-const sim = createDummy();
-const panelUI = createPanel(panel);
-const values = panelUI.mount(sim);
+const canvas = createCanvas(canvasEl, (w, h) => tabs.resize(w, h));
+const panel = createPanel(document.getElementById('panel'));
 
-const canvas = createCanvas(canvasEl, (w, h) => sim.resize?.(w, h));
-const loop = createLoop((dt) => {
-  sim.update(dt, values);
-  sim.render(canvas.ctx, values);
+// 아래 두 콜백은 rAF/이벤트로 나중에 불리므로, 그 시점엔 tabs가 이미 만들어져 있다
+const loop = createLoop((dt) => tabs.frame(dt));
+
+const tabs = createTabs({
+  root: document.getElementById('tabbar'),
+  entries: sims,
+  canvas,
+  panel,
+  loop,
 });
 
-sim.init(canvas.ctx, canvas.width, canvas.height);
-loop.start();
+tabs.restore();
 
 // ---- 입력은 셸이 받아서 콜백으로 넘긴다. 시뮬레이션은 리스너를 직접 붙이지 않는다 ----
 
 function forward(type, e) {
   const { x, y } = canvas.toLocal(e.clientX, e.clientY);
-  sim.onPointer?.(type, x, y, e);
+  tabs.pointer(type, x, y, e);
 }
 
 canvasEl.addEventListener('pointerdown', (e) => forward('down', e));
@@ -44,9 +45,5 @@ window.addEventListener('keydown', (e) => {
     loop.toggle();
     return;
   }
-  sim.onKey?.(e.key, e);
+  tabs.key(e.key, e);
 });
-
-// ---- 자리표시자 (4단계에서 tabs.js가 대체) ----
-
-tabbar.innerHTML = `<button class="tab" aria-selected="true">${sim.name}</button>`;

@@ -4,7 +4,13 @@
  * 시뮬레이션 모듈은 객체가 아니라 "객체를 만들어 반환하는 함수"를 export 한다.
  * 탭을 다시 열 때마다 새 인스턴스를 만들어야 모듈 스코프에 상태가 눌어붙지 않는다.
  */
-export default function createDummy() {
+
+// 정리 누수 확인용 계수기. 만든 수와 살아있는 수를 화면에 띄운다.
+// live가 1을 넘으면 destroy가 안 불린 것이다.
+let created = 0;
+let live = 0;
+
+export default function createDummy({ name = '더미', color = '#6ea8ff' } = {}) {
   // 방향(단위벡터)과 속력을 나눠서 들고 있어야 speed 슬라이더가 즉시 반영된다
   let x = 0;
   let y = 0;
@@ -13,9 +19,17 @@ export default function createDummy() {
   let w = 0;
   let h = 0;
   let dragging = false;
+  let elapsed = 0;
+
+  const serial = ++created;
+  live += 1;
+
+  // 매 프레임 문자열을 새로 만들면 GC가 프레임을 튀게 한다. 1초 단위로만 다시 만든다
+  let stamp = '';
+  let stampSecond = -1;
 
   return {
-    name: '더미',
+    name,
 
     config: {
       speed: {
@@ -34,6 +48,7 @@ export default function createDummy() {
       x = width / 2;
       y = height / 2;
       dragging = false;
+      elapsed = 0;
 
       const angle = Math.random() * Math.PI * 2;
       dx = Math.cos(angle);
@@ -41,6 +56,8 @@ export default function createDummy() {
     },
 
     update(dt, config) {
+      elapsed += dt;
+
       const r = config.radius;
 
       x += dx * config.speed * dt;
@@ -76,8 +93,17 @@ export default function createDummy() {
 
       ctx.beginPath();
       ctx.arc(x, y, config.radius, 0, Math.PI * 2);
-      ctx.fillStyle = '#6ea8ff';
+      ctx.fillStyle = color;
       ctx.fill();
+
+      const second = Math.floor(elapsed);
+      if (second !== stampSecond) {
+        stampSecond = second;
+        stamp = `${name} · 생성 #${serial} · 살아있음 ${live} · ${second}s`;
+      }
+      ctx.fillStyle = '#7d8598';
+      ctx.font = '12px system-ui, sans-serif';
+      ctx.fillText(stamp, 12, 22);
     },
 
     resize(width, height) {
@@ -96,6 +122,8 @@ export default function createDummy() {
       }
     },
 
-    destroy() {},
+    destroy() {
+      live -= 1;
+    },
   };
 }

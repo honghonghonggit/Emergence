@@ -33,26 +33,49 @@ Canvas 기반 시뮬레이터 모음. **하나의 프로그램**이고 탭으로
 모든 시뮬레이션은 `src/sims/`에 위치하고 동일한 형태를 export 한다.
 셸(`src/core/`)은 어떤 시뮬레이션인지 몰라야 한다.
 
+**객체가 아니라 객체를 만들어 반환하는 함수**를 default export 한다.
+탭에 다시 들어올 때마다 새 인스턴스를 만들어야 상태가 모듈 스코프에 눌어붙지 않는다.
+팩토리는 가볍게 두고, 무거운 초기화는 `init()`에서 한다.
+
 ```js
-export default {
-  name: 'N-body 중력',
+export default function createNbody() {
+  let bodies = [];   // 상태는 클로저 안에
 
-  config: {
-    G: { value: 0.5, min: 0.05, max: 3, step: 0.05,
-         label: '중력 상수', hint: '클수록 강하게 끌림' },
-    bodyCount: { value: 40, min: 2, max: 300, step: 1,
-         label: '천체 수', hint: '200 넘으면 느려짐' },
-  },
+  return {
+    name: 'N-body 중력',
 
-  init(ctx, width, height) {},   // 상태 생성. 탭 진입 시 1회
-  update(dt, config) {},         // 물리·로직 갱신
-  render(ctx, config) {},        // 그리기
-  resize(width, height) {},      // 캔버스 크기 변경 시
-  destroy() {},                  // 탭 이탈 시. 리소스 정리
-  onPointer(type, x, y, event) {}, // down / move / up / leave
-  onKey(key) {},
-};
+    config: {
+      G: { value: 0.5, min: 0.05, max: 3, step: 0.05,
+           label: '중력 상수', hint: '클수록 강하게 끌림' },
+      bodyCount: { value: 40, min: 2, max: 300, step: 1,
+           label: '천체 수', hint: '200 넘으면 느려짐' },
+    },
+
+    init(ctx, width, height) {},   // 상태 생성. 탭 진입 시 1회
+    update(dt, config) {},         // 물리·로직 갱신
+    render(ctx, config) {},        // 그리기
+    resize(width, height) {},      // 캔버스 크기 변경 시
+    destroy() {},                  // 탭 이탈 시. 리소스 정리
+    onPointer(type, x, y, event) {}, // down / move / up / leave
+    onKey(key, event) {},
+    onConfigChange(key, value, config) {}, // 선택. 아래 참고
+  };
+}
 ```
+
+만든 시뮬레이션은 `src/sims/registry.js`에 `{ id, name, create }`로 등록한다.
+`id`는 `localStorage`에 저장되는 키라서, 바꾸면 사용자의 마지막 탭 기억이 깨진다.
+
+### 입력은 셸이 받는다
+
+시뮬레이션은 `addEventListener`도 `requestAnimationFrame`도 직접 부르지 않는다.
+셸이 캔버스와 window에 리스너를 걸고 `onPointer` / `onKey`로 넘겨준다.
+시뮬레이션이 등록하는 것이 없으면 정리에 실패할 수도 없다.
+
+`onPointer`의 좌표는 캔버스 좌상단 기준 CSS 픽셀이다. DPR 배율은 셸이 이미 걸어뒀으므로
+시뮬레이션은 고해상도 화면인지 신경 쓰지 않는다.
+
+Web Audio, WebGL 리소스처럼 시뮬레이션만 아는 것은 `destroy()`에서 직접 정리한다.
 
 이 형태가 실제 구현에 안 맞으면 바꿔도 된다. 다만 **바꾸기 전에 왜 바꾸는지 설명하고,
 바꾼 뒤에는 이 문서를 갱신한다.** 시뮬레이션마다 제각각인 인터페이스는 허용하지 않는다.
@@ -66,6 +89,21 @@ export default {
 `hint`에는 값을 올리면/내리면 어떻게 되는지를 적는다. 기본값만 적지 않는다.
 
 새 파라미터를 추가하면 사용자에게 무엇이 생겼는지 알려준다.
+
+**선언과 값은 다른 것이다.** 시뮬레이션이 export 하는 `config`는 선언이고,
+`update` / `render`가 받는 `config`는 평평한 값 객체다.
+
+```js
+config: { G: { value: 0.5, min: 0.05, ... } }   // 선언 (패널이 읽는다)
+update(dt, config) { config.G === 0.5 }          // 값 (시뮬레이션이 읽는다)
+```
+
+패널은 값 객체를 한 번 만들어 계속 재사용하고 슬라이더가 움직이면 필드만 바꾼다.
+프레임 루프 안에서 객체가 새로 생기지 않게 하려는 것이므로, 이 객체를 복사하거나
+보관하지 말고 넘어온 것을 그대로 읽는다.
+
+값이 바뀔 때 상태를 다시 만들어야 하는 파라미터(예: `bodyCount`)는 `onConfigChange`를
+구현한다. 슬라이더가 움직일 때마다 불린다. 대부분의 파라미터는 필요 없다.
 
 ---
 
