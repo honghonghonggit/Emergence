@@ -49,9 +49,11 @@ export function createTabs({ root, entries, canvas, panel, loop }) {
   }
 
   return {
-    /** 마지막으로 보던 탭으로 복원한다. 없으면 첫 번째 */
+    /** 마지막으로 보던 탭으로 복원한다. 없어졌거나 처음이면 첫 번째 */
     restore() {
-      select(recall() ?? entries[0]?.id);
+      const saved = recall();
+      const exists = entries.some((e) => e.id === saved);
+      select(exists ? saved : entries[0]?.id);
     },
 
     /** 루프가 매 프레임 부르는 지점. 시뮬레이션이 없으면 아무것도 하지 않는다 */
