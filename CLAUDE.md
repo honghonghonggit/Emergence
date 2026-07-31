@@ -57,7 +57,9 @@ export default function createNbody() {
     resize(width, height) {},      // 캔버스 크기 변경 시
     destroy() {},                  // 탭 이탈 시. 리소스 정리
     onPointer(type, x, y, event, config) {}, // down / move / up / leave
+    onWheel(delta, x, y, event, config) {},  // 선택. 휠 (delta는 픽셀 단위)
     onKey(key, event, config) {},
+    onAction(key, config) {},      // 선택. 패널 버튼이 눌렸을 때
     onConfigChange(key, value, config) {}, // 선택. 아래 참고
   };
 }
@@ -69,13 +71,17 @@ export default function createNbody() {
 ### 입력은 셸이 받는다
 
 시뮬레이션은 `addEventListener`도 `requestAnimationFrame`도 직접 부르지 않는다.
-셸이 캔버스와 window에 리스너를 걸고 `onPointer` / `onKey`로 넘겨준다.
+셸이 캔버스와 window에 리스너를 걸고 `onPointer` / `onWheel` / `onKey`로 넘겨준다.
 시뮬레이션이 등록하는 것이 없으면 정리에 실패할 수도 없다.
 
-`onPointer`의 좌표는 캔버스 좌상단 기준 CSS 픽셀이다. DPR 배율은 셸이 이미 걸어뒀으므로
-시뮬레이션은 고해상도 화면인지 신경 쓰지 않는다.
+`onPointer`와 `onWheel`의 좌표는 캔버스 좌상단 기준 CSS 픽셀이다. DPR 배율은 셸이 이미
+걸어뒀으므로 시뮬레이션은 고해상도 화면인지 신경 쓰지 않는다.
 
-두 콜백 모두 마지막 인자로 현재 config 값 객체를 받는다. 던지는 속도나 `R` 초기화처럼
+`onWheel`의 `delta`도 셸이 픽셀 단위로 맞춰서 준다. `deltaMode`는 브라우저·설정에 따라
+픽셀/줄/페이지로 달라지는데, 시뮬레이션마다 그걸 따지게 두지 않는다. 캔버스 위에서의
+페이지 스크롤도 셸이 막는다.
+
+세 콜백 모두 마지막 인자로 현재 config 값 객체를 받는다. 던지는 속도나 `R` 초기화처럼
 입력 처리에 파라미터가 필요한 경우가 있는데, 값 객체를 따로 보관해두면 패널이
 재사용하는 객체와 어긋날 수 있어서 그때그때 넘겨준다.
 
@@ -101,7 +107,12 @@ Web Audio, WebGL 리소스처럼 시뮬레이션만 아는 것은 `destroy()`에
 speed:  { value: 220, min: 0, max: 900, step: 10 }          // 슬라이더
 preset: { value: 'disk', options: [{ value, label }, ...] } // 드롭다운
 grid:   { value: false, on: '격자 표시' }                    // 체크박스
+zoomIn: { action: '＋ 확대' }                                // 버튼
 ```
+
+버튼만 값이 없다. 값 객체에 키가 생기지 않고, 눌리면 `onAction(key, config)`가 불린다.
+카메라 줌처럼 **시뮬레이션이 스스로도 바꾸는 값**은 슬라이더로 만들면 안 된다.
+패널 → 시뮬 단방향이라 휠로 줌한 뒤 슬라이더 값과 어긋난다.
 
 새 파라미터를 추가하면 사용자에게 무엇이 생겼는지 알려준다.
 

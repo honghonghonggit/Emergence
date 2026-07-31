@@ -10,7 +10,10 @@
 export function readValues(declaration) {
   const values = {};
   for (const key of Object.keys(declaration ?? {})) {
-    values[key] = declaration[key].value;
+    const spec = declaration[key];
+    // 버튼(action) 선언에는 값이 없다. 값 객체에 undefined를 남기지 않는다
+    if (!('value' in spec)) continue;
+    values[key] = spec.value;
   }
   return values;
 }

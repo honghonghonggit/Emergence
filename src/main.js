@@ -38,6 +38,19 @@ canvasEl.addEventListener('pointerleave', (e) => forward('leave', e));
 // up은 캔버스 밖에서 손을 떼도 잡아야 하므로 window에 건다
 window.addEventListener('pointerup', (e) => forward('up', e));
 
+// deltaY의 단위는 브라우저·설정에 따라 픽셀/줄/페이지로 달라진다.
+// 시뮬레이션마다 이걸 따지게 두면 안 되므로 셸에서 픽셀로 맞춰 넘긴다
+const WHEEL_UNIT = [1, 16, 100];
+canvasEl.addEventListener(
+  'wheel',
+  (e) => {
+    e.preventDefault(); // 캔버스 위에서 굴릴 때 페이지가 스크롤되면 안 된다
+    const { x, y } = canvas.toLocal(e.clientX, e.clientY);
+    tabs.wheel(e.deltaY * (WHEEL_UNIT[e.deltaMode] ?? 1), x, y, e);
+  },
+  { passive: false }, // preventDefault를 쓰려면 passive가 아니어야 한다
+);
+
 window.addEventListener('keydown', (e) => {
   // 패널 컨트롤을 키보드로 조작하는 중이면 그 키는 시뮬레이션 것이 아니다
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;

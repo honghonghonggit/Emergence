@@ -7,6 +7,7 @@ import { readValues } from './config.js';
  * 시뮬레이션은 매 프레임 같은 객체를 받으므로, 프레임 루프 안에서 객체가 새로 생기지 않는다.
  *
  * 선언 모양으로 어떤 컨트롤인지 정해진다.
+ *   action 문자열이 있으면 → 버튼 (값이 없다. 누르면 onAction)
  *   options 배열이 있으면  → 드롭다운
  *   value가 true/false면   → 체크박스
  *   그 외(숫자)            → 슬라이더
@@ -75,6 +76,20 @@ function buildRow(key, spec, values, sim) {
   row.className = 'ctrl';
   row.dataset.key = key;
 
+  // 버튼은 값을 갖지 않는다. 라벨도 버튼 안에 있어서 head 자체가 필요 없다
+  if (spec.action) {
+    row.classList.add('ctrl-action-row');
+    const button = document.createElement('button');
+    button.className = 'ctrl-action';
+    button.type = 'button';
+    button.textContent = spec.action;
+    button.addEventListener('click', () => sim.onAction?.(key, values));
+    row.append(button);
+    if (spec.hint) row.append(hintOf(spec));
+    // 값이 없으니 "기본값으로"가 되돌릴 것도 없다
+    return { row, set() {} };
+  }
+
   const head = document.createElement('div');
   head.className = 'ctrl-head';
 
@@ -97,15 +112,16 @@ function buildRow(key, spec, values, sim) {
       : buildRange(key, spec, commit, head);
 
   row.append(head, built.el);
-
-  if (spec.hint) {
-    const hint = document.createElement('p');
-    hint.className = 'ctrl-hint';
-    hint.textContent = spec.hint;
-    row.append(hint);
-  }
+  if (spec.hint) row.append(hintOf(spec));
 
   return { row, set: built.set };
+}
+
+function hintOf(spec) {
+  const hint = document.createElement('p');
+  hint.className = 'ctrl-hint';
+  hint.textContent = spec.hint;
+  return hint;
 }
 
 function buildRange(key, spec, commit, head) {

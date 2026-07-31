@@ -1,4 +1,5 @@
 import createNbody from './nbody.js';
+import createGalaxy from './galaxy/index.js';
 
 /**
  * 셸이 아는 유일한 시뮬레이션 정보.
@@ -9,4 +10,5 @@ import createNbody from './nbody.js';
  */
 export const sims = [
   { id: 'nbody', name: 'N-body 중력', create: createNbody },
+  { id: 'galaxy', name: '은하', create: createGalaxy },
 ];

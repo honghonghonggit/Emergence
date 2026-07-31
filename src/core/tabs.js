@@ -74,6 +74,11 @@ export function createTabs({ root, entries, canvas, panel, loop }) {
       current?.onPointer?.(type, x, y, event, values);
     },
 
+    // 휠은 캔버스 위에서만 온다. delta는 셸이 픽셀 단위로 정규화해서 넘긴다
+    wheel(delta, x, y, event) {
+      current?.onWheel?.(delta, x, y, event, values);
+    },
+
     key(key, event) {
       current?.onKey?.(key, event, values);
     },

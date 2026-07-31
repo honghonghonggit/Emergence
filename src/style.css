@@ -178,6 +178,31 @@ body {
   outline-offset: 1px;
 }
 
+/* 버튼 줄은 라벨이 없어서 위아래 여백을 슬라이더보다 좁게 둔다 */
+.ctrl-action-row {
+  margin-bottom: 8px;
+}
+
+.ctrl-action {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ctrl-action:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ctrl-action:active {
+  background: var(--bg-panel);
+}
+
 .ctrl-toggle {
   display: flex;
   align-items: center;
