@@ -33,6 +33,7 @@ function makeStar() {
     y: 0,      // 원반 두께 방향. 궤도 운동과 무관하다
     x: 0, z: 0, // orbit.js가 채운다
     t: 0, size: 1, bright: 1,
+    inBulge: false, // 항성계 후보를 고를 때 벌지를 건너뛰는 데 쓴다
   };
 }
 
@@ -47,6 +48,7 @@ function placeDisk(s, v) {
 
   s.a = a + v.diskRadius * 0.03;
   s.aNorm = s.a / v.diskRadius;
+  s.inBulge = false;
   // 같은 반지름의 별이 전부 똑같이 찌그러지면 팔이 종잇장처럼 얇아진다
   s.eccK = 0.55 + Math.random() * 0.9;
 
@@ -68,6 +70,7 @@ function placeBulge(s, v) {
   s.a = Math.max(r * ring, v.diskRadius * 0.004);
   s.aNorm = s.a / v.diskRadius;
   s.theta0 = Math.random() * TAU;
+  s.inBulge = true;
   // 벌지는 원반 팔에 참여하지 않는다. 여기까지 찌그러뜨리면 중심이 막대처럼 뭉친다
   s.eccK = 0.08;
   s.y = r * u;

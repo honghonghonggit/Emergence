@@ -68,11 +68,16 @@ void main() {
   gl_Position = vec4((sx / uViewport.x) * 2.0 - 1.0, 1.0 - (sy / uViewport.y) * 2.0, 0.0, 1.0);
 
   // half는 GLSL 예약어라 쓸 수 없다
-  float hs = clamp(aStar.y * uStarSize * s, 0.35, uMaxSize);
+  float want = aStar.y * uStarSize * s;
+  float hs = clamp(want, 0.35, uMaxSize);
   gl_PointSize = hs * 2.0 * uDpr;
 
   // 원근으로 이미 작아지지만, 거리에 따라 더 어두워져야 깊이가 읽힌다
   float alpha = aStar.z * uExposure * (uFadeRef / (uFadeRef + vz * uDepthFade));
+
+  // 은하 안으로 들어가면 코앞의 별이 상한에 걸린다. 상한을 넘긴 만큼 어둡게 해야
+  // 총 광량이 계속 커지지 않는다. 안 그러면 화면이 하얗게 타버린다
+  alpha /= max(want / uMaxSize, 1.0);
   vColor = vec4(aColor, alpha);
 }
 `;

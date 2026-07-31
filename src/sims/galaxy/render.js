@@ -4,15 +4,11 @@
  * 발광은 전부 가산 합성('lighter')이다. 가산은 그리는 순서가 결과를 바꾸지 않아서
  * 깊이 정렬이 필요 없다 — 3D인데 z-정렬을 안 해도 되는 이유가 이것이다.
  *
- * 스프라이트는 색온도 24단계로 미리 구워둔다. createRadialGradient를 프레임마다
- * 부르면 별 5만 개에 초당 300만 개의 객체가 생긴다.
+ * 발광 스프라이트는 sprites.js가 구워둔 것을 받아 쓴다. 항성계 레이어와 같은 것을
+ * 공유해야 색이 어긋나지 않는다.
  */
 
-const TINTS = 24;
-const TEX = 64;
-
-export function createRenderer() {
-  const sprites = new Array(TINTS).fill(null);
+export function createRenderer(sprites) {
   let bg = null;
   let bgW = 0;
   let bgH = 0;
@@ -30,12 +26,6 @@ export function createRenderer() {
     const g = bg.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     paintBackground(g, w, h);
-  }
-
-  function spriteFor(t) {
-    const i = Math.min(TINTS - 1, Math.max(0, (t * TINTS) | 0));
-    if (!sprites[i]) sprites[i] = bakeGlow((i + 0.5) / TINTS);
-    return sprites[i];
   }
 
   return {
@@ -63,7 +53,8 @@ export function createRenderer() {
         const s = stars[i];
         if (!cam.project(s.x, s.y, s.z)) continue;
 
-        let size = s.size * sizeK * cam.scale;
+        const want = s.size * sizeK * cam.scale;
+        let size = want;
         if (size > maxSize) size = maxSize;
         else if (size < 0.35) size = 0.35; // 더 작아지면 픽셀에 안 걸려 깜빡인다
 
@@ -74,11 +65,13 @@ export function createRenderer() {
         // 원근으로 이미 작아지지만, 거리에 따라 더 어두워져야 깊이가 읽힌다
         let alpha = s.bright * exposure;
         if (fade > 0) alpha *= fadeRef / (fadeRef + cam.pz * fade);
+        // 상한에 걸린 만큼 어둡게. 은하 안으로 들어갔을 때 화면이 타는 것을 막는다
+        if (want > maxSize) alpha *= maxSize / want;
         if (alpha < 0.012) continue;
         if (alpha > 1) alpha = 1;
 
         ctx.globalAlpha = alpha;
-        ctx.drawImage(spriteFor(s.t), px - size, py - size, size * 2, size * 2);
+        ctx.drawImage(sprites.star(s.t), px - size, py - size, size * 2, size * 2);
 
         drawn += 1;
         // 가산 합성이 실제로 건드리는 픽셀 수. 이게 이번 단계의 측정 대상이다
@@ -96,32 +89,11 @@ export function createRenderer() {
       }
     },
 
+    // 스프라이트는 이 렌더러 것이 아니라 빌려 쓰는 것이라 여기서 버리지 않는다
     destroy() {
-      sprites.fill(null);
       bg = null;
     },
   };
-}
-
-/** t: 0 = 차갑고 어두운 주황, 1 = 뜨거운 청백 */
-function bakeGlow(t) {
-  const c = document.createElement('canvas');
-  c.width = TEX;
-  c.height = TEX;
-  const g = c.getContext('2d');
-  const half = TEX / 2;
-  const hue = 20 + t * 200;
-
-  const grad = g.createRadialGradient(half, half, 0, half, half, half);
-  grad.addColorStop(0, 'rgba(255,255,255,1)');
-  grad.addColorStop(0.09, `hsla(${hue}, 95%, 88%, 0.95)`);
-  grad.addColorStop(0.22, `hsla(${hue}, 92%, 70%, 0.4)`);
-  grad.addColorStop(0.55, `hsla(${hue}, 90%, 58%, 0.08)`);
-  grad.addColorStop(1, `hsla(${hue}, 90%, 55%, 0)`);
-
-  g.fillStyle = grad;
-  g.fillRect(0, 0, TEX, TEX);
-  return c;
 }
 
 /**
@@ -151,8 +123,8 @@ export function drawStats(ctx, w, h, stats, cam) {
     `위치 ${stats.moveMs.toFixed(2)}ms   그리기 ${stats.drawMs.toFixed(2)}ms`,
     // GPU가 조각을 얼마나 만들었는지는 CPU가 알 수 없다
     stats.megapixels < 0
-      ? `거리 ${cam.distance.toFixed(0)}`
-      : `가산 ${stats.megapixels.toFixed(1)} Mpx   거리 ${cam.distance.toFixed(0)}`,
+      ? `거리 ${cam.distance.toFixed(0)}   항성계 ${stats.systems}`
+      : `가산 ${stats.megapixels.toFixed(1)} Mpx   항성계 ${stats.systems}`,
   ];
 
   ctx.save();

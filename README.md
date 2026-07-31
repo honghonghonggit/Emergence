@@ -12,7 +12,7 @@ Canvas와 `requestAnimationFrame`만 쓰고, 물리 엔진이나 시각화 라�
 | 시뮬레이션 | 방식 | 핵심 개념 | 스펙 | 상태 |
 |---|---|---|---|---|
 | N-body 중력 | 입자 | 만유인력, 수치적분 | [docs/docs-nbody.md](./docs/docs-nbody.md) | 구현 완료 (스크린샷 미첨부) |
-| 은하 | 입자 | 3D 투영, 계층 시뮬레이션, LOD | [docs/docs-galaxy.md](./docs/docs-galaxy.md) | 설계 완료 |
+| 은하 | 입자 | 3D 투영, 계층 시뮬레이션, LOD | [docs/docs-galaxy.md](./docs/docs-galaxy.md) | 3/5단계 (항성계 LOD까지) |
 | 오디오 비주얼라이저 | 입자 | Web Audio API, FFT | [docs/visualizer.md](./docs/visualizer.md) | 진행 전 |
 | 폴링 샌드 | 격자 | 셀룰러 오토마타 | [docs/falling-sand.md](./docs/falling-sand.md) | 진행 전 |
 | 반응확산 | 격자 | Gray-Scott, GLSL | [docs/reaction-diffusion.md](./docs/reaction-diffusion.md) | 진행 전 |
@@ -39,6 +39,17 @@ emergence/
 │       ├── nbody.js
 │       ├── nbody-presets.js 초기 배치들
 │       ├── nbody-render.js  배경·궤적·발광 레이어
+│       ├── galaxy/
+│       │   ├── index.js         시뮬 인터페이스, LOD 판정
+│       │   ├── settings.js      config 선언
+│       │   ├── camera.js        궤도 카메라, 투영, 역투영
+│       │   ├── generate.js      별 분포 (지수 원반 + 벌지)
+│       │   ├── orbit.js         회전 곡선, 나선팔이 나오는 궤도식
+│       │   ├── gl.js            WebGL 점 스프라이트 (기본 경로)
+│       │   ├── render.js        Canvas 2D 경로 (비교용)
+│       │   ├── system.js        항성계 후보·행성 생성
+│       │   ├── system-render.js 궤도 선·행성 레이어
+│       │   └── sprites.js       구워둔 별·행성 스프라이트
 │       ├── visualizer.js
 │       ├── falling-sand.js
 │       └── reaction-diffusion.js

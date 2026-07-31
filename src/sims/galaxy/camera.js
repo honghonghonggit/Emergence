@@ -99,5 +99,28 @@ export function createCamera() {
       this.yaw -= dx * 0.005;
       this.pitch += dy * 0.005;
     },
+
+    /**
+     * 화면의 한 점이 은하면(y=0)의 어디를 가리키는지.
+     * 휠을 굴렸을 때 "커서가 가리키는 곳으로" 다가가려면 이게 필요하다.
+     * 화면 위쪽이 y가 작으므로 up 성분의 부호가 project와 반대다.
+     */
+    aim(px, py, out) {
+      const sx = px - this.cx;
+      const sy = py - this.cy;
+      const dx = this.fx * this.focal + this.rx * sx - this.ux * sy;
+      const dy = this.fy * this.focal + this.ry * sx - this.uy * sy;
+      const dz = this.fz * this.focal + this.rz * sx - this.uz * sy;
+
+      // 시선이 은하면과 나란하면 교점이 없다. 뒤쪽 교점도 쓸 수 없다
+      if (Math.abs(dy) < 1e-9) return false;
+      const t = -this.y / dy;
+      if (t <= 0) return false;
+
+      out.x = this.x + dx * t;
+      out.y = 0;
+      out.z = this.z + dz * t;
+      return true;
+    },
   };
 }
