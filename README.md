@@ -12,6 +12,7 @@ Canvas와 `requestAnimationFrame`만 쓰고, 물리 엔진이나 시각화 라�
 | 시뮬레이션 | 방식 | 핵심 개념 | 스펙 | 상태 |
 |---|---|---|---|---|
 | N-body 중력 | 입자 | 만유인력, 수치적분 | [docs/docs-nbody.md](./docs/docs-nbody.md) | 구현 완료 (스크린샷 미첨부) |
+| 은하 | 입자 | 3D 투영, 계층 시뮬레이션, LOD | [docs/docs-galaxy.md](./docs/docs-galaxy.md) | 설계 완료 |
 | 오디오 비주얼라이저 | 입자 | Web Audio API, FFT | [docs/visualizer.md](./docs/visualizer.md) | 진행 전 |
 | 폴링 샌드 | 격자 | 셀룰러 오토마타 | [docs/falling-sand.md](./docs/falling-sand.md) | 진행 전 |
 | 반응확산 | 격자 | Gray-Scott, GLSL | [docs/reaction-diffusion.md](./docs/reaction-diffusion.md) | 진행 전 |
