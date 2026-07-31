@@ -246,8 +246,12 @@ export default function createGalaxy() {
         soft.render(ctx, w, h, stars, nebulae, sky, cam, v, stats);
       }
       layer.render(ctx, cam, slots, systemCount, v, lodAlpha, simTime);
-      // 표식은 LOD와 무관하다. 은하 전경에서 클릭하고 날아가는 동안에도 보여야 한다
-      if (follow >= 0) layer.marker(ctx, cam, followPos.x, followPos.y, followPos.z, simTime);
+      // 표식과 궤도는 LOD와 무관하다. 은하 전경에서 클릭하고 날아가는 동안에도 보여야 한다.
+      // 궤도를 먼저 그려야 표식이 그 위에 얹힌다
+      if (follow >= 0) {
+        layer.orbitPath(ctx, cam, stars[follow], v, v.followPath);
+        layer.marker(ctx, cam, followPos.x, followPos.y, followPos.z, simTime);
+      }
       stats.drawMs = performance.now() - t0;
 
       if (v.showHud) drawHud(ctx, w, h, cam, v, followInfo);

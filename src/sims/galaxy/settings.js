@@ -99,6 +99,11 @@ export const settings = {
     value: true, on: '궤도 선 표시',
     hint: '행성이 어디를 도는지 보여준다. 끄면 행성만 떠 있다',
   },
+  followPath: {
+    value: 0.35, min: 0, max: 1, step: 0.05,
+    label: '추적 항성의 궤도',
+    hint: '클릭한 항성이 은하를 도는 길. 0이면 안 그린다. 궤도는 공간에 정지해 있어서 시간이 지나도 선은 그대로다',
+  },
 
   skyCount: {
     value: 1600, min: 0, max: 8000, step: 100,

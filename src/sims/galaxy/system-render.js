@@ -8,11 +8,20 @@
  * 가까운 항성만큼은 여기서 다시 그리므로 그 문제가 드러나지 않는다.
  */
 
+import { eccOf } from './orbit.js';
 import { planetAt, liftInto } from './system.js';
 import { PLANET_LIGHT } from './sprites.js';
 
 const RING_STEPS = 56;
 const TAU = Math.PI * 2;
+
+// 은하 궤도는 분할 수를 고정할 수 없다. 은하 전경에서는 128로 충분한데,
+// 항성 옆까지 다가가면 현 하나가 카메라 코앞을 지나면서 원근이 폭발한다.
+// 균일 256분할로 재보니 별이 선에서 최대 53px 벗어났다.
+// 현 하나가 화면에서 대략 이 픽셀 수를 넘지 않도록 줌에 맞춰 늘린다.
+const PATH_CHORD_PX = 6;
+const PATH_MIN_STEPS = 128;
+const PATH_MAX_STEPS = 2048;
 
 export function createSystemLayer(sprites) {
   // 프레임 루프에서 객체를 만들지 않기 위한 작업용 자리
@@ -46,6 +55,57 @@ export function createSystemLayer(sprites) {
   }
 
   return {
+    /**
+     * 추적 중인 항성이 도는 길.
+     *
+     * 그릴 것이 없다시피 하다. 궤도가 **공간에 정지한 닫힌 곡선**이라
+     * theta를 0~2π 훑으면 그게 곧 경로다. 시간(phase)이 안 들어간다 —
+     * phase는 그 곡선 위 어디에 별이 있는지만 정한다.
+     * 나선팔이 감기지 않는 이유와 같은 사실이다.
+     */
+    orbitPath(ctx, cam, s, v, alpha) {
+      if (alpha <= 0.004) return;
+      // core는 각속도에만 쓰인다. 궤도 **모양**에는 안 들어가서 여기서는 필요 없다
+      const ecc = eccOf(v);
+      const m = v.armCount;
+      const twist = v.armTwist;
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = `rgba(110, 190, 255, ${alpha.toFixed(3)})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+
+      // 화면 1px이 몇 world unit인지. 카메라가 보고 있는 깊이 기준이다
+      const perPx = cam.distance / cam.focal;
+      // 팔 왜곡까지 감안한 둘레의 어림값
+      const around = TAU * s.a * 1.2;
+      let steps = Math.ceil(around / Math.max(perPx * PATH_CHORD_PX, 1e-6));
+      if (steps < PATH_MIN_STEPS) steps = PATH_MIN_STEPS;
+      else if (steps > PATH_MAX_STEPS) steps = PATH_MAX_STEPS;
+
+      let started = false;
+      for (let k = 0; k <= steps; k += 1) {
+        // orbit.js의 positionOf와 같은 식이다. theta만 우리가 훑는다
+        const theta = (k / steps) * TAU;
+        const r = s.a * (1 + ecc * s.eccK * Math.cos(m * (theta - twist * s.aNorm)));
+        if (!cam.project(r * Math.cos(theta), s.y, r * Math.sin(theta))) {
+          // 카메라 뒤 구간을 이어 그리면 화면을 가로지르는 선이 된다
+          started = false;
+          continue;
+        }
+        if (started) ctx.lineTo(cam.px, cam.py);
+        else {
+          ctx.moveTo(cam.px, cam.py);
+          started = true;
+        }
+      }
+
+      ctx.stroke();
+      ctx.restore();
+    },
+
     /**
      * 추적 중인 항성 표시. LOD와 무관하게 그린다 —
      * 은하 전경에서 클릭하고 날아가는 동안에도 어디로 가는지 보여야 한다.
