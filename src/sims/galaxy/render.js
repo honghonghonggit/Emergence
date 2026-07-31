@@ -126,6 +126,7 @@ export function drawStats(ctx, w, h, stats, cam) {
       ? `거리 ${cam.distance.toFixed(0)}   항성계 ${stats.systems}`
       : `가산 ${stats.megapixels.toFixed(1)} Mpx   항성계 ${stats.systems}`,
   ];
+  if (stats.follow) lines.push(stats.follow);
 
   ctx.save();
   ctx.globalCompositeOperation = 'source-over';
@@ -135,7 +136,9 @@ export function drawStats(ctx, w, h, stats, cam) {
   ctx.textBaseline = 'top';
   for (let i = 0; i < lines.length; i += 1) {
     // 60fps를 못 내면 첫 줄만 빨갛게. 어디를 봐야 하는지 바로 보이게 한다
-    ctx.fillStyle = i === 0 && stats.fps < 55 ? '#ff8a7a' : '#9fb4dd';
+    if (i === 0) ctx.fillStyle = stats.fps < 55 ? '#ff8a7a' : '#9fb4dd';
+    else if (stats.follow && i === lines.length - 1) ctx.fillStyle = '#7fd4ff';
+    else ctx.fillStyle = '#9fb4dd';
     ctx.fillText(lines[i], 20, 20 + i * 17);
   }
   ctx.restore();

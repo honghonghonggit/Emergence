@@ -46,6 +46,31 @@ export function createSystemLayer(sprites) {
   }
 
   return {
+    /**
+     * 추적 중인 항성 표시. LOD와 무관하게 그린다 —
+     * 은하 전경에서 클릭하고 날아가는 동안에도 어디로 가는지 보여야 한다.
+     */
+    marker(ctx, cam, x, y, z, pulse) {
+      if (!cam.project(x, y, z)) return;
+      const r = 14 + 3 * Math.sin(pulse * 3);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = 'rgba(120, 210, 255, 0.7)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(cam.px, cam.py, r, 0, TAU);
+      ctx.stroke();
+      // 십자 눈금. 원만 있으면 항성이 클 때 테두리에 묻힌다
+      ctx.beginPath();
+      for (let k = 0; k < 4; k += 1) {
+        const a = (k * TAU) / 4;
+        ctx.moveTo(cam.px + Math.cos(a) * (r + 4), cam.py + Math.sin(a) * (r + 4));
+        ctx.lineTo(cam.px + Math.cos(a) * (r + 10), cam.py + Math.sin(a) * (r + 10));
+      }
+      ctx.stroke();
+      ctx.restore();
+    },
+
     /** alpha는 LOD 페이드. 0이면 아무것도 안 그린다 */
     render(ctx, cam, slots, count, v, alpha, time) {
       if (count === 0 || alpha <= 0.002) return;

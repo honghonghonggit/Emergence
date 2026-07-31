@@ -100,6 +100,43 @@ export function findNear(slots, limit, stars, candidates, phase, v, cx, cy, cz, 
   return found;
 }
 
+/**
+ * 화면의 한 점에서 가장 가까운 후보 항성. 없으면 -1.
+ *
+ * 클릭할 때만 부르므로 후보 전부를 훑어도 된다 (4000개면 0.3ms 남짓).
+ * 은하 전경에서도 눌리게 해야 "저기 가자"가 된다.
+ */
+export function pickAt(stars, candidates, phase, v, cam, px, py, radiusPx) {
+  const core = coreOf(v);
+  const ecc = eccOf(v);
+  const m = v.armCount;
+  const twist = v.armTwist;
+
+  let best = -1;
+  let bestScore = Infinity;
+
+  for (let k = 0; k < candidates.length; k += 1) {
+    const i = candidates[k];
+    const s = stars[i];
+    const theta = s.theta0 + phase / (s.a + core);
+    const r = s.a * (1 + ecc * s.eccK * Math.cos(m * (theta - twist * s.aNorm)));
+    if (!cam.project(r * Math.cos(theta), s.y, r * Math.sin(theta))) continue;
+
+    const dx = cam.px - px;
+    const dy = cam.py - py;
+    const d = Math.sqrt(dx * dx + dy * dy);
+    if (d > radiusPx) continue;
+
+    // 화면상 거리가 우선이고, 겹쳤을 때만 앞쪽을 고른다
+    const score = d + cam.pz * 1e-4;
+    if (score < bestScore) {
+      bestScore = score;
+      best = i;
+    }
+  }
+  return best;
+}
+
 /** 슬롯의 정체성만 옮긴다. 행성 배열은 builtFor로 다시 만들어지므로 건드리지 않는다 */
 function copySlot(dst, src) {
   dst.index = src.index;

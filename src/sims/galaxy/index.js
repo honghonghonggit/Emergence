@@ -15,11 +15,11 @@ import { readValues } from '../../core/config.js';
 import { settings } from './settings.js';
 import { createCamera } from './camera.js';
 import { generateDisk } from './generate.js';
-import { advanceAll, foldTime, FOLD_AT } from './orbit.js';
+import { advanceAll, foldTime, positionOf, FOLD_AT } from './orbit.js';
 import { createSprites } from './sprites.js';
 import { createRenderer, drawStats } from './render.js';
 import { createGLRenderer } from './gl.js';
-import { pickCandidates, createSlots, findNear } from './system.js';
+import { pickCandidates, createSlots, findNear, pickAt } from './system.js';
 import { createSystemLayer } from './system-render.js';
 
 const MIN_DISTANCE = 2;
@@ -32,13 +32,15 @@ export default function createGalaxy() {
   const stars = [];
   const candidates = [];
   const slots = createSlots(MAX_SLOTS);
-  const drag = { active: false, x: 0, y: 0 };
+  // moved는 드래그와 클릭을 가른다. 회전시키려고 누른 것을 선택으로 치면 안 된다
+  const drag = { active: false, x: 0, y: 0, moved: false };
   const aim = { x: 0, y: 0, z: 0 };
   // 카메라가 향할 곳. 실제 target은 여기로 부드럽게 따라간다
   const goal = { x: 0, y: 0, z: 0 };
+  const followPos = { x: 0, y: 0, z: 0 };
   const stats = {
     fps: 60, frameMs: 16.7, moveMs: 0, drawMs: 0,
-    drawn: 0, total: 0, megapixels: 0, mode: '', systems: 0,
+    drawn: 0, total: 0, megapixels: 0, mode: '', systems: 0, follow: '',
   };
 
   let sprites = null;
@@ -55,6 +57,8 @@ export default function createGalaxy() {
   let systemCount = 0;
   let sampleTime = 0;
   let sampleFrames = 0;
+  // 추적 중인 별의 인덱스. -1이면 자유 비행
+  let follow = -1;
 
   function useGL(v) {
     return gl !== null && v.renderer === 'webgl';
@@ -64,12 +68,19 @@ export default function createGalaxy() {
     generateDisk(stars, v);
     pickCandidates(candidates, stars);
     gl?.upload(stars);
-    // 슬롯이 사라진 별을 붙들고 있으면 안 된다
+    // 별을 다시 만들었으면 같은 인덱스가 다른 별이다. 붙들고 있던 것을 전부 놓는다
+    follow = -1;
+    stats.follow = '';
     for (const slot of slots) {
       slot.index = -1;
       slot.builtFor = -1;
     }
     advanceAll(stars, phase, v);
+  }
+
+  function release() {
+    follow = -1;
+    stats.follow = '';
   }
 
   function clampZoom(v) {
@@ -90,6 +101,7 @@ export default function createGalaxy() {
   }
 
   function resetCamera(v) {
+    release();
     cam.yaw = 0.6;
     cam.pitch = 1.0; // 거의 위에서 내려다봐야 나선이 보인다
     cam.tx = 0;
@@ -123,6 +135,23 @@ export default function createGalaxy() {
     update(dt, v) {
       cam.yaw += v.spin * dt;
 
+      // v₀를 적분 안에 넣어야 회전 속도 슬라이더가 은하를 순간이동시키지 않는다
+      phase += dt * v.timeScale * v.rotationSpeed;
+      simTime += dt * v.timeScale;
+      if (phase > FOLD_AT) {
+        foldTime(stars, phase, v);
+        phase = 0;
+        gl?.upload(stars);
+      }
+
+      // 추적 중이면 목표가 별을 따라간다. phase를 갱신한 뒤라야 이번 프레임 위치다
+      if (follow >= 0) {
+        positionOf(stars[follow], phase, v, followPos);
+        goal.x = followPos.x;
+        goal.y = followPos.y;
+        goal.z = followPos.z;
+      }
+
       // 지수 감쇠로 목표에 붙는다. 프레임률이 달라져도 체감 속도가 같다
       clampZoom(v);
       const k = 1 - Math.exp(-dt * 11);
@@ -131,13 +160,20 @@ export default function createGalaxy() {
       cam.ty += (goal.y - cam.ty) * k;
       cam.tz += (goal.z - cam.tz) * k;
 
-      // v₀를 적분 안에 넣어야 회전 속도 슬라이더가 은하를 순간이동시키지 않는다
-      phase += dt * v.timeScale * v.rotationSpeed;
-      simTime += dt * v.timeScale;
-      if (phase > FOLD_AT) {
-        foldTime(stars, phase, v);
-        phase = 0;
-        gl?.upload(stars);
+      // 지수 감쇠만으로는 움직이는 목표를 따라잡지 못하고 속도에 비례해 뒤처진다.
+      // 항성은 초당 100 unit 넘게 가는데 항성계 크기가 12라, 그 지연이 곧
+      // 항성계가 화면 중앙에서 벗어난다는 뜻이다. 충분히 붙으면 그냥 붙인다
+      if (follow >= 0) {
+        const snap = v.systemScale * 0.6;
+        const dx = goal.x - cam.tx;
+        const dy = goal.y - cam.ty;
+        const dz = goal.z - cam.tz;
+        if (dx * dx + dy * dy + dz * dz < snap * snap) {
+          cam.tx = goal.x;
+          cam.ty = goal.y;
+          cam.tz = goal.z;
+        }
+        stats.follow = `추적 중  항성 #${follow}   (우클릭·Esc로 해제)`;
       }
 
       const t0 = performance.now();
@@ -183,6 +219,8 @@ export default function createGalaxy() {
         soft.render(ctx, w, h, stars, cam, v, stats);
       }
       layer.render(ctx, cam, slots, systemCount, v, lodAlpha, simTime);
+      // 표식은 LOD와 무관하다. 은하 전경에서 클릭하고 날아가는 동안에도 보여야 한다
+      if (follow >= 0) layer.marker(ctx, cam, followPos.x, followPos.y, followPos.z, simTime);
       stats.drawMs = performance.now() - t0;
 
       if (v.showStats) drawStats(ctx, w, h, stats, cam);
@@ -218,9 +256,16 @@ export default function createGalaxy() {
       if (key === 'diskRadius') resetCamera(v);
     },
 
-    onPointer(type, x, y, event) {
+    onPointer(type, x, y, event, v) {
+      // 우클릭은 추적 해제. 카메라는 그 자리에 남고 항성만 멀어져 간다
+      if (type === 'down' && event.button === 2) {
+        release();
+        return;
+      }
+
       if (type === 'down' && event.button === 0) {
         drag.active = true;
+        drag.moved = false;
         drag.x = x;
         drag.y = y;
         return;
@@ -228,13 +273,28 @@ export default function createGalaxy() {
       if (!drag.active) return;
 
       if (type === 'move') {
-        cam.orbit(x - drag.x, y - drag.y);
+        const dx = x - drag.x;
+        const dy = y - drag.y;
+        // 손이 조금 흔들린 것까지 드래그로 치면 클릭이 안 된다
+        if (dx * dx + dy * dy > 0) drag.moved = drag.moved || Math.abs(dx) + Math.abs(dy) > 3;
+        cam.orbit(dx, dy);
         drag.x = x;
         drag.y = y;
         return;
       }
+
       // leave는 커서가 캔버스를 벗어난 것일 뿐이라 드래그가 끝난 게 아니다
-      if (type === 'up') drag.active = false;
+      if (type !== 'up') return;
+      drag.active = false;
+      if (drag.moved) return;
+
+      // 제자리 클릭 = 항성 선택. 카메라는 render에서 갱신된 상태 그대로다
+      const hit = pickAt(stars, candidates, phase, v, cam, x, y, 22);
+      if (hit < 0) return;
+      follow = hit;
+      // 은하 전경에서 눌렀으면 항성계가 보이는 거리까지 같이 데려간다
+      const arrive = v.systemScale * 5;
+      if (zoomTarget > arrive) zoomTarget = arrive;
     },
 
     onWheel(delta, x, y, event, v) {
@@ -242,6 +302,9 @@ export default function createGalaxy() {
       const before = zoomTarget;
       zoomTarget *= Math.exp(delta * 0.0012);
       clampZoom(v);
+
+      // 추적 중에는 목표가 항성 것이다. 휠은 거리만 바꾼다
+      if (follow >= 0) return;
 
       // 커서가 가리키는 은하면의 한 점을 화면에 붙들어 둔다.
       // 거리를 줄인 비율만큼 목표를 그쪽으로 당기면 그 점이 제자리에 남는다
@@ -253,12 +316,20 @@ export default function createGalaxy() {
     },
 
     onAction(key, v) {
+      if (key === 'release') {
+        release();
+        return;
+      }
       if (key === 'zoomIn') zoomTarget *= 0.78;
       else if (key === 'zoomOut') zoomTarget *= 1.28;
       clampZoom(v);
     },
 
     onKey(key, event, v) {
+      if (key === 'Escape') {
+        release();
+        return;
+      }
       if (key !== 'r' && key !== 'R') return;
       resetCamera(v);
       phase = 0;

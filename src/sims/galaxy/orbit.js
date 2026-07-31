@@ -30,6 +30,16 @@ export function eccOf(v) {
   return v.armMode === 'material' ? 0 : v.eccentricity;
 }
 
+/** 별 하나의 현재 위치. 추적 중인 항성을 매 프레임 따라갈 때 이것만 부른다 */
+export function positionOf(s, phase, v, out) {
+  const theta = s.theta0 + phase / (s.a + coreOf(v));
+  const r = s.a * (1 + eccOf(v) * s.eccK * Math.cos(v.armCount * (theta - v.armTwist * s.aNorm)));
+  out.x = r * Math.cos(theta);
+  out.y = s.y;
+  out.z = r * Math.sin(theta);
+  return out;
+}
+
 /** Canvas 2D 렌더러용. WebGL 경로에서는 부르지 않는다 (셰이더가 같은 일을 한다) */
 export function advanceAll(stars, phase, v) {
   const core = coreOf(v);

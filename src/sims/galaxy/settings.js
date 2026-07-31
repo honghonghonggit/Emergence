@@ -125,6 +125,10 @@ export const settings = {
     action: '－  축소',
     hint: '휠과 같다. 휠은 커서가 가리키는 곳으로 다가가고, 버튼은 보고 있는 곳으로 다가간다',
   },
+  release: {
+    action: '추적 해제',
+    hint: '항성을 클릭하면 카메라가 그 항성을 따라간다. 우클릭이나 Esc로도 풀린다',
+  },
   showStats: {
     value: true, on: '성능 수치 표시',
     hint: 'fps는 20에서 멈춘다. 셸이 dt를 1/20초로 자르기 때문이고, 20이 뜨면 그보다 느린 것이다',
