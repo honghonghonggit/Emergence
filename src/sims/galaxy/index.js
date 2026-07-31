@@ -14,7 +14,8 @@
 import { readValues } from '../../core/config.js';
 import { settings } from './settings.js';
 import { createCamera } from './camera.js';
-import { generateDisk } from './generate.js';
+import { generateDisk, generateNebulae } from './generate.js';
+import { drawHud, readFollow } from './hud.js';
 import { advanceAll, foldTime, positionOf, FOLD_AT } from './orbit.js';
 import { createSprites } from './sprites.js';
 import { createRenderer, drawStats } from './render.js';
@@ -30,6 +31,9 @@ const LOD_SPAN = 3.5;
 export default function createGalaxy() {
   const cam = createCamera();
   const stars = [];
+  // 성운은 궤도식이 별과 같지만 배열을 나눠 둔다.
+  // 항성계 후보와 클릭 판정이 성운을 집으면 안 된다
+  const nebulae = [];
   const candidates = [];
   const slots = createSlots(MAX_SLOTS);
   // moved는 드래그와 클릭을 가른다. 회전시키려고 누른 것을 선택으로 치면 안 된다
@@ -38,6 +42,7 @@ export default function createGalaxy() {
   // 카메라가 향할 곳. 실제 target은 여기로 부드럽게 따라간다
   const goal = { x: 0, y: 0, z: 0 };
   const followPos = { x: 0, y: 0, z: 0 };
+  const followInfo = { active: false, index: -1, radius: 0, period: 0, klass: '', planets: 0 };
   const stats = {
     fps: 60, frameMs: 16.7, moveMs: 0, drawMs: 0,
     drawn: 0, total: 0, megapixels: 0, mode: '', systems: 0, follow: '',
@@ -66,8 +71,9 @@ export default function createGalaxy() {
 
   function rebuild(v) {
     generateDisk(stars, v);
+    generateNebulae(nebulae, v);
     pickCandidates(candidates, stars);
-    gl?.upload(stars);
+    gl?.upload(stars, nebulae);
     // 별을 다시 만들었으면 같은 인덱스가 다른 별이다. 붙들고 있던 것을 전부 놓는다
     follow = -1;
     stats.follow = '';
@@ -76,11 +82,13 @@ export default function createGalaxy() {
       slot.builtFor = -1;
     }
     advanceAll(stars, phase, v);
+    advanceAll(nebulae, phase, v);
   }
 
   function release() {
     follow = -1;
     stats.follow = '';
+    followInfo.active = false;
   }
 
   function clampZoom(v) {
@@ -140,8 +148,9 @@ export default function createGalaxy() {
       simTime += dt * v.timeScale;
       if (phase > FOLD_AT) {
         foldTime(stars, phase, v);
+        foldTime(nebulae, phase, v);
         phase = 0;
-        gl?.upload(stars);
+        gl?.upload(stars, nebulae);
       }
 
       // 추적 중이면 목표가 별을 따라간다. phase를 갱신한 뒤라야 이번 프레임 위치다
@@ -173,12 +182,20 @@ export default function createGalaxy() {
           cam.ty = goal.y;
           cam.tz = goal.z;
         }
-        stats.follow = `추적 중  항성 #${follow}   (우클릭·Esc로 해제)`;
+        stats.follow = `추적 중  (우클릭·Esc로 해제)`;
+        followInfo.active = true;
+        followInfo.index = follow;
+        // 추적 중인 항성은 findNear가 항상 1등으로 잡는다 (목표가 곧 그 항성이다)
+        const own = systemCount > 0 && slots[0].index === follow ? slots[0].planetCount : 0;
+        readFollow(followInfo, stars[follow], followPos, own, v);
       }
 
       const t0 = performance.now();
       // WebGL 경로에서는 셰이더가 같은 계산을 하므로 CPU가 할 일이 없다
-      if (!useGL(v)) advanceAll(stars, phase, v);
+      if (!useGL(v)) {
+        advanceAll(stars, phase, v);
+        advanceAll(nebulae, phase, v);
+      }
 
       // LOD. 멀면 항성계는 계산조차 하지 않는다
       const far = v.systemRange * LOD_SPAN;
@@ -216,13 +233,14 @@ export default function createGalaxy() {
         gl.render(ctx, w, h, cam, v, phase, stats);
       } else {
         stats.mode = gl === null && v.renderer === 'webgl' ? 'Canvas 2D (WebGL 실패)' : 'Canvas 2D';
-        soft.render(ctx, w, h, stars, cam, v, stats);
+        soft.render(ctx, w, h, stars, nebulae, cam, v, stats);
       }
       layer.render(ctx, cam, slots, systemCount, v, lodAlpha, simTime);
       // 표식은 LOD와 무관하다. 은하 전경에서 클릭하고 날아가는 동안에도 보여야 한다
       if (follow >= 0) layer.marker(ctx, cam, followPos.x, followPos.y, followPos.z, simTime);
       stats.drawMs = performance.now() - t0;
 
+      if (v.showHud) drawHud(ctx, w, h, cam, v, followInfo);
       if (v.showStats) drawStats(ctx, w, h, stats, cam);
     },
 
@@ -235,6 +253,15 @@ export default function createGalaxy() {
       // Canvas 2D로 갈아타면 그동안 안 돌던 x/z를 지금 위치로 맞춰줘야 한다
       if (key === 'renderer') {
         advanceAll(stars, phase, v);
+        advanceAll(nebulae, phase, v);
+        return;
+      }
+
+      // 성운은 별을 다시 만들 필요 없이 자기만 다시 만들면 된다
+      if (key === 'nebulaCount' || key === 'nebulaSize') {
+        generateNebulae(nebulae, v);
+        gl?.upload(stars, nebulae);
+        advanceAll(nebulae, phase, v);
         return;
       }
 
@@ -339,6 +366,7 @@ export default function createGalaxy() {
 
     destroy() {
       stars.length = 0;
+      nebulae.length = 0;
       candidates.length = 0;
       soft?.destroy();
       gl?.destroy();

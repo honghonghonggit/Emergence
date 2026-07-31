@@ -30,7 +30,7 @@ export function createRenderer(sprites) {
 
   return {
     /** stats가 있으면 측정값을 채운다. 1단계의 목적이 이 숫자다 */
-    render(ctx, w, h, stars, cam, values, stats) {
+    render(ctx, w, h, stars, nebulae, cam, values, stats) {
       ensure(ctx, w, h);
 
       ctx.globalCompositeOperation = 'source-over';
@@ -49,33 +49,36 @@ export function createRenderer(sprites) {
       let drawn = 0;
       let pixels = 0;
 
-      for (let i = 0; i < stars.length; i += 1) {
-        const s = stars[i];
-        if (!cam.project(s.x, s.y, s.z)) continue;
+      // 성운도 같은 규칙으로 그린다. 스프라이트만 부드러운 것을 쓴다
+      for (const group of [nebulae, stars]) {
+        for (let i = 0; i < group.length; i += 1) {
+          const s = group[i];
+          if (!cam.project(s.x, s.y, s.z)) continue;
 
-        const want = s.size * sizeK * cam.scale;
-        let size = want;
-        if (size > maxSize) size = maxSize;
-        else if (size < 0.35) size = 0.35; // 더 작아지면 픽셀에 안 걸려 깜빡인다
+          const want = s.size * sizeK * cam.scale;
+          let size = want;
+          if (size > maxSize) size = maxSize;
+          else if (size < 0.35) size = 0.35; // 더 작아지면 픽셀에 안 걸려 깜빡인다
 
-        const px = cam.px;
-        const py = cam.py;
-        if (px + size < 0 || px - size > w || py + size < 0 || py - size > h) continue;
+          const px = cam.px;
+          const py = cam.py;
+          if (px + size < 0 || px - size > w || py + size < 0 || py - size > h) continue;
 
-        // 원근으로 이미 작아지지만, 거리에 따라 더 어두워져야 깊이가 읽힌다
-        let alpha = s.bright * exposure;
-        if (fade > 0) alpha *= fadeRef / (fadeRef + cam.pz * fade);
-        // 상한에 걸린 만큼 어둡게. 은하 안으로 들어갔을 때 화면이 타는 것을 막는다
-        if (want > maxSize) alpha *= maxSize / want;
-        if (alpha < 0.012) continue;
-        if (alpha > 1) alpha = 1;
+          // 원근으로 이미 작아지지만, 거리에 따라 더 어두워져야 깊이가 읽힌다
+          let alpha = s.bright * exposure;
+          if (fade > 0) alpha *= fadeRef / (fadeRef + cam.pz * fade);
+          // 상한에 걸린 만큼 어둡게. 은하 안으로 들어갔을 때 화면이 타는 것을 막는다
+          if (want > maxSize) alpha *= maxSize / want;
+          if (alpha < 0.012) continue;
+          if (alpha > 1) alpha = 1;
 
-        ctx.globalAlpha = alpha;
-        ctx.drawImage(sprites.star(s.t), px - size, py - size, size * 2, size * 2);
+          ctx.globalAlpha = alpha;
+          ctx.drawImage(sprites.star(s.t), px - size, py - size, size * 2, size * 2);
 
-        drawn += 1;
-        // 가산 합성이 실제로 건드리는 픽셀 수. 이게 이번 단계의 측정 대상이다
-        pixels += size * size * 4 * dpr * dpr;
+          drawn += 1;
+          // 가산 합성이 실제로 건드리는 픽셀 수. 이게 이번 단계의 측정 대상이다
+          pixels += size * size * 4 * dpr * dpr;
+        }
       }
 
       ctx.globalAlpha = 1;

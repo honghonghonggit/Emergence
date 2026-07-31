@@ -100,6 +100,20 @@ export const settings = {
     hint: '행성이 어디를 도는지 보여준다. 끄면 행성만 떠 있다',
   },
 
+  nebulaCount: {
+    value: 140, min: 0, max: 600, step: 10,
+    label: '성운 수',
+    hint: '별과 같은 궤도식을 쓴다. 따로 팔에 배치하지 않아도 저절로 팔을 따라 늘어선다',
+  },
+  nebulaSize: {
+    value: 60, min: 10, max: 260, step: 5,
+    label: '성운 크기', hint: '올리면 뭉게뭉게 커지고 은하가 뿌예진다',
+  },
+  bloom: {
+    value: 0.45, min: 0, max: 1.5, step: 0.05,
+    label: '블룸',
+    hint: '밝은 곳이 번지는 정도. 0이면 그 패스를 아예 건너뛴다. Canvas 2D 렌더러에서는 안 걸린다',
+  },
   fov: {
     value: 62, min: 25, max: 110, step: 1,
     label: '시야각', hint: '올리면 광각이 되어 원근이 과장되고, 내리면 망원처럼 납작해진다',
@@ -128,6 +142,10 @@ export const settings = {
   release: {
     action: '추적 해제',
     hint: '항성을 클릭하면 카메라가 그 항성을 따라간다. 우클릭이나 Esc로도 풀린다',
+  },
+  showHud: {
+    value: true, on: '축척·항성 정보 표시',
+    hint: '왼쪽 아래 축척 막대와, 추적 중일 때 오른쪽 위 항성 제원',
   },
   showStats: {
     value: true, on: '성능 수치 표시',

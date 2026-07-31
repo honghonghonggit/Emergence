@@ -12,7 +12,7 @@ Canvas와 `requestAnimationFrame`만 쓰고, 물리 엔진이나 시각화 라�
 | 시뮬레이션 | 방식 | 핵심 개념 | 스펙 | 상태 |
 |---|---|---|---|---|
 | N-body 중력 | 입자 | 만유인력, 수치적분 | [docs/docs-nbody.md](./docs/docs-nbody.md) | 구현 완료 (스크린샷 미첨부) |
-| 은하 | 입자 | 3D 투영, 계층 시뮬레이션, LOD | [docs/docs-galaxy.md](./docs/docs-galaxy.md) | 4/5단계 (항성 추적까지) |
+| 은하 | 입자 | 3D 투영, 계층 시뮬레이션, LOD | [docs/docs-galaxy.md](./docs/docs-galaxy.md) | 구현 완료 (스크린샷 미첨부) |
 | 오디오 비주얼라이저 | 입자 | Web Audio API, FFT | [docs/visualizer.md](./docs/visualizer.md) | 진행 전 |
 | 폴링 샌드 | 격자 | 셀룰러 오토마타 | [docs/falling-sand.md](./docs/falling-sand.md) | 진행 전 |
 | 반응확산 | 격자 | Gray-Scott, GLSL | [docs/reaction-diffusion.md](./docs/reaction-diffusion.md) | 진행 전 |
@@ -49,7 +49,9 @@ emergence/
 │       │   ├── render.js        Canvas 2D 경로 (비교용)
 │       │   ├── system.js        항성계 후보·행성 생성
 │       │   ├── system-render.js 궤도 선·행성 레이어
-│       │   └── sprites.js       구워둔 별·행성 스프라이트
+│       │   ├── sprites.js       구워둔 별·행성 스프라이트
+│       │   ├── tint.js          색온도 램프 (GPU·Canvas·HUD 공용)
+│       │   └── hud.js           축척 막대, 추적 중인 항성 제원
 │       ├── visualizer.js
 │       ├── falling-sand.js
 │       └── reaction-diffusion.js

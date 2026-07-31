@@ -14,14 +14,14 @@
  * 그 캔버스는 시뮬레이션만 아는 자원이라 destroy()에서 직접 정리한다.
  */
 
-const FLOATS = 10; // a, aNorm, theta0, eccK, y, size, bright, r, g, b
+const FLOATS = 11; // a, aNorm, theta0, eccK, y, size, bright, soft, r, g, b
 const STRIDE = FLOATS * 4;
 
 const VERT = `
 precision highp float;
 
 attribute vec4 aOrbit;  // a, aNorm, theta0, eccK
-attribute vec3 aStar;   // y, size, bright
+attribute vec4 aStar;   // y, size, bright, soft
 attribute vec3 aColor;
 
 uniform float uPhase;
@@ -45,8 +45,10 @@ uniform float uFadeRef;
 uniform float uMaxSize;
 
 varying vec4 vColor;
+varying float vSoft;
 
 void main() {
+  vSoft = aStar.w;
   // orbit.js의 positionOf와 같은 식이어야 한다. 한쪽만 고치면 CPU/GPU가 갈라진다
   float theta = aOrbit.z + uPhase / (aOrbit.x + uCore);
   float r = aOrbit.x * (1.0 + uEcc * aOrbit.w * cos(uArm * (theta - uTwist * aOrbit.y)));
@@ -85,6 +87,7 @@ void main() {
 const FRAG = `
 precision mediump float;
 varying vec4 vColor;
+varying float vSoft;
 
 void main() {
   vec2 d = gl_PointCoord - vec2(0.5);
@@ -95,9 +98,12 @@ void main() {
   float glow = fall * fall * fall;
   float core = pow(fall, 24.0);
 
+  vec3 star = mix(vColor.rgb, vec3(1.0), core) * (glow + core * 1.6);
+  // 성운은 코어가 없다. 흰 점이 박히면 별인지 구름인지 알 수 없게 된다
+  vec3 cloud = vColor.rgb * fall * fall * 0.5;
+
   // 가산 합성이라 알파 채널이 필요 없다. 밝기를 색에 곱해서 더한다
-  vec3 c = mix(vColor.rgb, vec3(1.0), core) * (glow + core * 1.6) * vColor.a;
-  gl_FragColor = vec4(c, 1.0);
+  gl_FragColor = vec4(mix(star, cloud, vSoft) * vColor.a, 1.0);
 }
 `;
 
@@ -165,6 +171,39 @@ export function createGLRenderer() {
   let vh = 0;
   let vdpr = 0;
 
+  // 블룸용 축소 버퍼. 원본 해상도로 흐리면 비싸다
+  let bloom = null;
+  let bloomCtx = null;
+
+  /**
+   * 1/4로 줄이면서 흐린 다음 원래 크기로 가산 합성한다.
+   * 축소 자체가 저역 통과라 흐림 반경이 작아도 충분히 번진다.
+   */
+  function drawBloom(ctx, w, h, amount) {
+    const bw = Math.max(1, Math.round(w / 4));
+    const bh = Math.max(1, Math.round(h / 4));
+    if (!bloom) {
+      bloom = document.createElement('canvas');
+      bloomCtx = bloom.getContext('2d');
+    }
+    if (bloom.width !== bw || bloom.height !== bh) {
+      bloom.width = bw;
+      bloom.height = bh;
+    }
+
+    // copy로 그려야 지난 프레임의 잔상이 안 남는다
+    bloomCtx.globalCompositeOperation = 'copy';
+    bloomCtx.filter = 'blur(2px)';
+    bloomCtx.drawImage(canvas, 0, 0, bw, bh);
+    bloomCtx.filter = 'none';
+
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = amount;
+    ctx.drawImage(bloom, 0, 0, w, h);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
   function resize(w, h, dpr) {
     if (vw === w && vh === h && vdpr === dpr) return;
     vw = w;
@@ -179,22 +218,31 @@ export function createGLRenderer() {
     canvas,
     maxPoint,
 
-    /** 궤도 파라미터를 통째로 올린다. 별을 다시 만들 때만 부른다 */
-    upload(stars) {
-      count = stars.length;
+    /**
+     * 궤도 파라미터를 통째로 올린다. 별을 다시 만들 때만 부른다.
+     * 성운은 궤도식이 별과 똑같아서 같은 버퍼에 이어 붙이면 그리기 호출도 하나로 끝난다.
+     */
+    upload(stars, nebulae) {
+      count = stars.length + nebulae.length;
       if (!data || data.length < count * FLOATS) data = new Float32Array(count * FLOATS);
 
-      for (let i = 0; i < count; i += 1) {
-        const s = stars[i];
-        const o = i * FLOATS;
-        data[o] = s.a;
-        data[o + 1] = s.aNorm;
-        data[o + 2] = s.theta0;
-        data[o + 3] = s.eccK;
-        data[o + 4] = s.y;
-        data[o + 5] = s.size;
-        data[o + 6] = s.bright;
-        writeTint(data, o + 7, s.t);
+      let o = 0;
+      for (const group of [stars, nebulae]) {
+        for (let i = 0; i < group.length; i += 1) {
+          const s = group[i];
+          data[o] = s.a;
+          data[o + 1] = s.aNorm;
+          data[o + 2] = s.theta0;
+          data[o + 3] = s.eccK;
+          data[o + 4] = s.y;
+          data[o + 5] = s.size;
+          data[o + 6] = s.bright;
+          data[o + 7] = s.soft;
+          data[o + 8] = s.r;
+          data[o + 9] = s.g;
+          data[o + 10] = s.b;
+          o += FLOATS;
+        }
       }
 
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -222,9 +270,9 @@ export function createGLRenderer() {
       gl.enableVertexAttribArray(aOrbit);
       gl.vertexAttribPointer(aOrbit, 4, gl.FLOAT, false, STRIDE, 0);
       gl.enableVertexAttribArray(aStar);
-      gl.vertexAttribPointer(aStar, 3, gl.FLOAT, false, STRIDE, 16);
+      gl.vertexAttribPointer(aStar, 4, gl.FLOAT, false, STRIDE, 16);
       gl.enableVertexAttribArray(aColor);
-      gl.vertexAttribPointer(aColor, 3, gl.FLOAT, false, STRIDE, 28);
+      gl.vertexAttribPointer(aColor, 3, gl.FLOAT, false, STRIDE, 32);
 
       gl.uniform1f(u.uPhase, phase);
       gl.uniform1f(u.uCore, v.diskRadius * 0.12);
@@ -253,6 +301,8 @@ export function createGLRenderer() {
       ctx.globalAlpha = 1;
       ctx.drawImage(canvas, 0, 0, w, h);
 
+      if (v.bloom > 0.004) drawBloom(ctx, w, h, v.bloom);
+
       if (stats) {
         stats.drawn = count;
         stats.total = count;
@@ -267,27 +317,11 @@ export function createGLRenderer() {
       gl.deleteProgram(prog);
       gl.deleteProgram(bgProg);
       data = null;
+      bloom = null;
+      bloomCtx = null;
       loseContext(gl);
     },
   };
-}
-
-/** t: 0 = 차갑고 어두운 주황, 1 = 뜨거운 청백 */
-function writeTint(out, at, t) {
-  const hue = (20 + t * 200) / 360;
-  const c = 0.9 * (1 - Math.abs(2 * 0.68 - 1)); // s=0.9, l=0.68
-  const x = c * (1 - Math.abs(((hue * 6) % 2) - 1));
-  const m = 0.68 - c / 2;
-  const seg = Math.floor(hue * 6) % 6;
-  const rgb =
-    seg === 0 ? [c, x, 0] :
-    seg === 1 ? [x, c, 0] :
-    seg === 2 ? [0, c, x] :
-    seg === 3 ? [0, x, c] :
-    seg === 4 ? [x, 0, c] : [c, 0, x];
-  out[at] = rgb[0] + m;
-  out[at + 1] = rgb[1] + m;
-  out[at + 2] = rgb[2] + m;
 }
 
 function link(gl, vertSrc, fragSrc) {

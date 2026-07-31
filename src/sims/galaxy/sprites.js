@@ -7,6 +7,8 @@
  * 모듈 스코프에 두지 않고 인스턴스로 만든다. 탭을 나갈 때 캔버스가 확실히 풀려야 한다.
  */
 
+import { starCss } from './tint.js';
+
 const TINTS = 24;
 const STAR_TEX = 128;
 const PLANET_TEX = 96;
@@ -57,14 +59,13 @@ function bakeStar(t) {
   c.height = STAR_TEX;
   const g = c.getContext('2d');
   const half = STAR_TEX / 2;
-  const hue = 20 + t * 200;
 
   const grad = g.createRadialGradient(half, half, 0, half, half, half);
   grad.addColorStop(0, 'rgba(255,255,255,1)');
-  grad.addColorStop(0.09, `hsla(${hue}, 95%, 88%, 0.95)`);
-  grad.addColorStop(0.22, `hsla(${hue}, 92%, 70%, 0.4)`);
-  grad.addColorStop(0.55, `hsla(${hue}, 90%, 58%, 0.08)`);
-  grad.addColorStop(1, `hsla(${hue}, 90%, 55%, 0)`);
+  grad.addColorStop(0.09, starCss(t, 0.95, 0.25));
+  grad.addColorStop(0.22, starCss(t, 0.4));
+  grad.addColorStop(0.55, starCss(t, 0.08));
+  grad.addColorStop(1, starCss(t, 0));
 
   g.fillStyle = grad;
   g.fillRect(0, 0, STAR_TEX, STAR_TEX);
