@@ -146,16 +146,19 @@ function paintBackground(g, w, h) {
 /** 성능 수치. 이번 단계에서 Canvas 2D의 한계를 정하는 근거가 된다 */
 export function drawStats(ctx, w, h, stats, cam) {
   const lines = [
-    `${stats.fps.toFixed(0)} fps   (프레임 ${stats.frameMs.toFixed(1)}ms)`,
+    `${stats.fps.toFixed(0)} fps   (프레임 ${stats.frameMs.toFixed(1)}ms)   ${stats.mode}`,
     `별 ${stats.drawn.toLocaleString()} / ${stats.total.toLocaleString()} 그림`,
     `위치 ${stats.moveMs.toFixed(2)}ms   그리기 ${stats.drawMs.toFixed(2)}ms`,
-    `가산 ${stats.megapixels.toFixed(1)} Mpx   거리 ${cam.distance.toFixed(0)}`,
+    // GPU가 조각을 얼마나 만들었는지는 CPU가 알 수 없다
+    stats.megapixels < 0
+      ? `거리 ${cam.distance.toFixed(0)}`
+      : `가산 ${stats.megapixels.toFixed(1)} Mpx   거리 ${cam.distance.toFixed(0)}`,
   ];
 
   ctx.save();
   ctx.globalCompositeOperation = 'source-over';
   ctx.fillStyle = 'rgba(4, 6, 14, 0.62)';
-  ctx.fillRect(10, 10, 250, 20 + lines.length * 17);
+  ctx.fillRect(10, 10, 268, 20 + lines.length * 17);
   ctx.font = '12px ui-monospace, Consolas, monospace';
   ctx.textBaseline = 'top';
   for (let i = 0; i < lines.length; i += 1) {

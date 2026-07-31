@@ -28,7 +28,7 @@ function makeStar() {
   return {
     a: 0,      // 궤도 반지름 (팔 왜곡 전)
     aNorm: 0,  // a / diskRadius. 감김 계산에 쓴다
-    theta: 0,  // 궤도상의 위치. 매 프레임 늘어난다
+    theta0: 0, // t=0에서의 궤도상 위치. 현재 위치는 orbit.js가 계산한다
     eccK: 1,   // 이 별이 팔 왜곡을 얼마나 받는지
     y: 0,      // 원반 두께 방향. 궤도 운동과 무관하다
     x: 0, z: 0, // orbit.js가 채운다
@@ -54,7 +54,7 @@ function placeDisk(s, v) {
   s.y = gauss() * v.thickness * v.diskRadius * (0.35 + 0.65 * Math.exp(-s.aNorm * 2.2));
 
   // 물질팔은 별을 처음부터 나선 위에 올려둔다. 밀도파는 고르게 뿌린다
-  s.theta = v.armMode === 'material' ? armTheta(s.aNorm, v) : Math.random() * TAU;
+  s.theta0 = v.armMode === 'material' ? armTheta(s.aNorm, v) : Math.random() * TAU;
 
   tint(s, s.aNorm);
 }
@@ -67,7 +67,7 @@ function placeBulge(s, v) {
 
   s.a = Math.max(r * ring, v.diskRadius * 0.004);
   s.aNorm = s.a / v.diskRadius;
-  s.theta = Math.random() * TAU;
+  s.theta0 = Math.random() * TAU;
   // 벌지는 원반 팔에 참여하지 않는다. 여기까지 찌그러뜨리면 중심이 막대처럼 뭉친다
   s.eccK = 0.08;
   s.y = r * u;

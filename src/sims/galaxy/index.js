@@ -4,36 +4,54 @@
  * 별끼리는 서로 끌지 않는다. 각 별이 고정 퍼텐셜 위를 도는 O(N) 계산이고,
  * 나선팔은 배치가 아니라 궤도 모양에서 나온다 (orbit.js 참고).
  *
+ * 렌더러가 둘이다. 기본은 WebGL 점 스프라이트(별 하나당 정점 하나, 그리기 호출 한 번)이고,
+ * Canvas 2D 경로는 비교용으로 남겨뒀다. 별 하나마다 drawImage를 부르는 쪽이 얼마나
+ * 빨리 무너지는지가 이 시뮬레이션의 측정 대상 중 하나다.
+ *
  * 3단계에서 여기에 LOD와 항성계가 붙는다.
  */
 
 import { readValues } from '../../core/config.js';
 import { createCamera } from './camera.js';
 import { generateDisk } from './generate.js';
-import { advance } from './orbit.js';
+import { advanceAll, foldTime, FOLD_AT } from './orbit.js';
 import { createRenderer, drawStats } from './render.js';
+import { createGLRenderer } from './gl.js';
 
 const MIN_DISTANCE = 15;
 
 export default function createGalaxy() {
   const cam = createCamera();
-  const renderer = createRenderer();
+  const soft = createRenderer();
 
   // 배열도 객체도 전부 여기서 한 번만 만든다. 프레임 루프에서는 필드만 바꾼다
   const stars = [];
   const drag = { active: false, x: 0, y: 0 };
   const stats = {
-    fps: 60, frameMs: 16.7, moveMs: 0, drawMs: 0, drawn: 0, total: 0, megapixels: 0,
+    fps: 60, frameMs: 16.7, moveMs: 0, drawMs: 0,
+    drawn: 0, total: 0, megapixels: 0, mode: '',
   };
 
+  let gl = null;
   let w = 0;
   let h = 0;
   // 휠은 목표 거리만 바꾸고 실제 거리는 뒤따라간다. 그래야 줌이 툭툭 끊기지 않는다
   let zoomTarget = 0;
+  // 시간이 아니라 ∫v₀·dt를 누적한다. orbit.js의 설명 참고
+  let phase = 0;
   let sampleTime = 0;
   let sampleFrames = 0;
 
   const config = {
+    renderer: {
+      value: 'webgl',
+      options: [
+        { value: 'webgl', label: 'WebGL (점 스프라이트)' },
+        { value: 'canvas2d', label: 'Canvas 2D (별마다 drawImage)' },
+      ],
+      label: '렌더러',
+      hint: '같은 별 수로 바꿔보면 차이가 바로 보인다. WebGL을 못 만들면 자동으로 Canvas 2D가 된다',
+    },
     armMode: {
       value: 'wave',
       options: [
@@ -44,8 +62,8 @@ export default function createGalaxy() {
       hint: '물질팔로 두고 1~2분 기다리면 안쪽이 빨라서 팔이 감겨 사라진다. 밀도파는 감기지 않는다',
     },
     starCount: {
-      value: 12000, min: 500, max: 80000, step: 500,
-      label: '별 수', hint: '많을수록 팔이 뚜렷해진다. fps를 보면서 올린다',
+      value: 40000, min: 500, max: 400000, step: 500,
+      label: '별 수', hint: '많을수록 팔이 뚜렷해진다. Canvas 2D로 바꾸면 어디서 무너지는지 보인다',
     },
     diskRadius: {
       value: 1200, min: 300, max: 4000, step: 50,
@@ -97,7 +115,7 @@ export default function createGalaxy() {
     },
     starSize: {
       value: 1, min: 0.2, max: 5, step: 0.1,
-      label: '별 크기', hint: '발광 스프라이트의 배율. 올리면 예쁘지만 채우기 비용이 제곱으로 는다',
+      label: '별 크기', hint: '점 스프라이트의 배율. 올리면 예쁘지만 채우기 비용이 제곱으로 는다',
     },
     exposure: {
       value: 1, min: 0.1, max: 3, step: 0.05,
@@ -122,6 +140,17 @@ export default function createGalaxy() {
     },
   };
 
+  function useGL(values) {
+    return gl !== null && values.renderer === 'webgl';
+  }
+
+  function rebuild(values) {
+    generateDisk(stars, values);
+    gl?.upload(stars);
+    // Canvas 2D 경로는 x/z를 직접 들고 그리므로 첫 프레임 전에 한 번 채워둔다
+    advanceAll(stars, phase, values);
+  }
+
   function clampZoom(values) {
     const max = values.diskRadius * 10;
     if (zoomTarget < MIN_DISTANCE) zoomTarget = MIN_DISTANCE;
@@ -145,11 +174,11 @@ export default function createGalaxy() {
     init(ctx, width, height) {
       w = width;
       h = height;
+      // WebGL 컨텍스트는 무겁고 탭마다 새로 만들어야 하므로 팩토리가 아니라 여기서
+      gl = createGLRenderer();
       const values = readValues(config);
       resetCamera(values);
-      generateDisk(stars, values);
-      // 첫 프레임에 별이 원점에 몰려 있지 않도록 위치를 한 번 채운다
-      advance(stars, 0, values);
+      rebuild(values);
     },
 
     update(dt, values) {
@@ -159,8 +188,17 @@ export default function createGalaxy() {
       clampZoom(values);
       cam.distance += (zoomTarget - cam.distance) * (1 - Math.exp(-dt * 11));
 
+      // v₀를 적분 안에 넣어야 회전 속도 슬라이더가 은하를 순간이동시키지 않는다
+      phase += dt * values.timeScale * values.rotationSpeed;
+      if (phase > FOLD_AT) {
+        foldTime(stars, phase, values);
+        phase = 0;
+        gl?.upload(stars);
+      }
+
       const t0 = performance.now();
-      advance(stars, dt, values);
+      // WebGL 경로에서는 셰이더가 같은 계산을 하므로 CPU가 할 일이 없다
+      if (!useGL(values)) advanceAll(stars, phase, values);
       stats.moveMs = performance.now() - t0;
 
       sampleTime += dt;
@@ -175,7 +213,17 @@ export default function createGalaxy() {
 
     render(ctx, values) {
       cam.update(w, h, values.fov);
-      renderer.render(ctx, w, h, stars, cam, values, stats);
+
+      const t0 = performance.now();
+      if (useGL(values)) {
+        stats.mode = 'WebGL';
+        gl.render(ctx, w, h, cam, values, phase, stats);
+      } else {
+        stats.mode = gl === null && values.renderer === 'webgl' ? 'Canvas 2D (WebGL 실패)' : 'Canvas 2D';
+        soft.render(ctx, w, h, stars, cam, values, stats);
+      }
+      stats.drawMs = performance.now() - t0;
+
       if (values.showStats) drawStats(ctx, w, h, stats, cam);
     },
 
@@ -185,6 +233,12 @@ export default function createGalaxy() {
     },
 
     onConfigChange(key, value, values) {
+      // Canvas 2D로 갈아타면 그동안 안 돌던 x/z를 지금 위치로 맞춰줘야 한다
+      if (key === 'renderer') {
+        advanceAll(stars, phase, values);
+        return;
+      }
+
       // 배치를 다시 만들어야 반영되는 것들.
       // 팔 수와 감김은 밀도파에서는 궤도 모양이라 즉시 반영되지만,
       // 물질팔에서는 초기 배치라 다시 뿌려야 한다
@@ -199,10 +253,7 @@ export default function createGalaxy() {
 
       const armShape = key === 'armCount' || key === 'armTwist';
 
-      if (structural || (armShape && values.armMode === 'material')) {
-        generateDisk(stars, values);
-        advance(stars, 0, values);
-      }
+      if (structural || (armShape && values.armMode === 'material')) rebuild(values);
       if (key === 'diskRadius') resetCamera(values);
     },
 
@@ -240,13 +291,15 @@ export default function createGalaxy() {
     onKey(key, event, values) {
       if (key !== 'r' && key !== 'R') return;
       resetCamera(values);
-      generateDisk(stars, values);
-      advance(stars, 0, values);
+      phase = 0;
+      rebuild(values);
     },
 
     destroy() {
       stars.length = 0;
-      renderer.destroy();
+      soft.destroy();
+      gl?.destroy();
+      gl = null;
     },
   };
 }
