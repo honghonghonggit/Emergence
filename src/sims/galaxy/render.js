@@ -54,7 +54,7 @@ export function createRenderer() {
       const exposure = values.exposure;
       const fade = values.depthFade;
       const maxSize = h * 1.2; // 별 하나가 화면을 뒤덮으면 채우기 비용이 폭발한다
-      const fadeRef = cam.distance + values.cloudRadius;
+      const fadeRef = cam.distance + values.diskRadius;
 
       let drawn = 0;
       let pixels = 0;
@@ -148,14 +148,14 @@ export function drawStats(ctx, w, h, stats, cam) {
   const lines = [
     `${stats.fps.toFixed(0)} fps   (프레임 ${stats.frameMs.toFixed(1)}ms)`,
     `별 ${stats.drawn.toLocaleString()} / ${stats.total.toLocaleString()} 그림`,
-    `그리기 ${stats.drawMs.toFixed(2)}ms   가산 ${stats.megapixels.toFixed(1)} Mpx`,
-    `카메라 거리 ${cam.distance.toFixed(0)}`,
+    `위치 ${stats.moveMs.toFixed(2)}ms   그리기 ${stats.drawMs.toFixed(2)}ms`,
+    `가산 ${stats.megapixels.toFixed(1)} Mpx   거리 ${cam.distance.toFixed(0)}`,
   ];
 
   ctx.save();
   ctx.globalCompositeOperation = 'source-over';
   ctx.fillStyle = 'rgba(4, 6, 14, 0.62)';
-  ctx.fillRect(10, 10, 232, 20 + lines.length * 17);
+  ctx.fillRect(10, 10, 250, 20 + lines.length * 17);
   ctx.font = '12px ui-monospace, Consolas, monospace';
   ctx.textBaseline = 'top';
   for (let i = 0; i < lines.length; i += 1) {
