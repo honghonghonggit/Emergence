@@ -194,8 +194,9 @@ export default function createGalaxy() {
         stats.follow = `추적 중  (우클릭·Esc로 해제)`;
         followInfo.active = true;
         followInfo.index = follow;
-        // 추적 중인 항성은 findNear가 항상 1등으로 잡는다 (목표가 곧 그 항성이다)
-        const own = systemCount > 0 && slots[0].index === follow ? slots[0].planetCount : 0;
+        // 추적 중인 항성은 findNear가 항상 1등으로 잡는다 (목표가 곧 그 항성이다).
+        // 아직 멀어서 항성계를 안 펼쳤으면 -1 — "행성이 없다"와 "아직 모른다"는 다르다
+        const own = systemCount > 0 && slots[0].index === follow ? slots[0].planetCount : -1;
         readFollow(followInfo, stars[follow], followPos, own, v);
       }
 
@@ -330,9 +331,16 @@ export default function createGalaxy() {
       drag.active = false;
       if (drag.moved) return;
 
-      // 제자리 클릭 = 항성 선택. 카메라는 render에서 갱신된 상태 그대로다
-      const hit = pickAt(stars, candidates, phase, v, cam, x, y, 22);
+      // 제자리 클릭 = 항성 선택. 카메라는 render에서 갱신된 상태 그대로다.
+      // 후보 목록이 아니라 별 전부를 훑는다. 후보는 몇 천 개로 솎아둔 것이라
+      // 확대하면 판정 원 안이 통째로 비어서 아무것도 안 눌렸다
+      const hit = pickAt(stars, null, phase, v, cam, x, y, 22);
       if (hit < 0) return;
+
+      // 고른 별이 후보에 없으면 넣어준다. findNear가 같은 목록에서 행성을 만들기 때문에,
+      // 안 넣으면 날아가서 도착해도 행성이 하나도 없는 항성이 된다
+      if (!candidates.includes(hit)) candidates.push(hit);
+
       follow = hit;
       // 은하 전경에서 눌렀으면 항성계가 보이는 거리까지 같이 데려간다
       const arrive = v.systemScale * 5;

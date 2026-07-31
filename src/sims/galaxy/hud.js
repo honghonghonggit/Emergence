@@ -71,7 +71,7 @@ function drawFollow(ctx, w, h, v, f) {
     `분광형    ${f.klass}형`,
     `중심 거리  ${format(f.radius)} unit`,
     `공전 주기  ${formatTime(f.period)}`,
-    `행성      ${f.planets}개`,
+    `행성      ${f.planets < 0 ? '가까이 가면 보임' : `${f.planets}개`}`,
   ];
 
   const bw = 178;

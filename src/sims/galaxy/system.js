@@ -100,35 +100,51 @@ export function findNear(slots, limit, stars, candidates, phase, v, cx, cy, cz, 
   return found;
 }
 
+// 별 하나가 화면을 통째로 삼키지 않게 하는 상한. 이 안에서는 가까운 쪽이 이긴다
+const MAX_PICK_PX = 160;
+// 화면 거리가 사실상 같을 때만 앞쪽을 고르게 하는 아주 작은 가중치
+const DEPTH_TIE = 1e-7;
+
 /**
- * 화면의 한 점에서 가장 가까운 후보 항성. 없으면 -1.
+ * 화면의 한 점에서 가장 가까운 항성. 없으면 -1.
  *
- * 클릭할 때만 부르므로 후보 전부를 훑어도 된다 (4000개면 0.3ms 남짓).
- * 은하 전경에서도 눌리게 해야 "저기 가자"가 된다.
+ * `candidates`가 null이면 별 전부를 훑는다. 후보는 몇 천 개로 솎아둔 목록이라
+ * 확대해서 화면에 별이 몇 백 개뿐일 때는 22px 안이 통째로 비어버린다.
+ * 가까울 때 안 눌리는 게 그 때문이었다.
+ *
+ * 판정 반경은 **보이는 크기를 따라간다.** 고정 픽셀로 두면 확대했을 때
+ * 눈에 보이는 발광 부분을 눌렀는데도 중심에서 멀다고 빗나간다.
  */
 export function pickAt(stars, candidates, phase, v, cam, px, py, radiusPx) {
   const core = coreOf(v);
   const ecc = eccOf(v);
   const m = v.armCount;
   const twist = v.armTwist;
+  const n = candidates === null ? stars.length : candidates.length;
 
   let best = -1;
   let bestScore = Infinity;
 
-  for (let k = 0; k < candidates.length; k += 1) {
-    const i = candidates[k];
+  for (let k = 0; k < n; k += 1) {
+    const i = candidates === null ? k : candidates[k];
     const s = stars[i];
     const theta = s.theta0 + phase / (s.a + core);
     const r = s.a * (1 + ecc * s.eccK * Math.cos(m * (theta - twist * s.aNorm)));
     if (!cam.project(r * Math.cos(theta), s.y, r * Math.sin(theta))) continue;
 
+    // render.js가 그리는 크기와 같은 식이다. 보이는 것을 누르면 잡혀야 한다
+    let radius = s.size * v.starSize * cam.scale;
+    if (radius < radiusPx) radius = radiusPx;
+    else if (radius > MAX_PICK_PX) radius = MAX_PICK_PX;
+
     const dx = cam.px - px;
     const dy = cam.py - py;
-    const d = Math.sqrt(dx * dx + dy * dy);
-    if (d > radiusPx) continue;
+    const d2 = dx * dx + dy * dy;
+    if (d2 > radius * radius) continue;
 
-    // 화면상 거리가 우선이고, 겹쳤을 때만 앞쪽을 고른다
-    const score = d + cam.pz * 1e-4;
+    // 반경으로 나눠서 "이 별 안쪽 어디를 눌렀나"로 비교한다. 크게 보이는 별의
+    // 한복판을 누른 것이 작은 별 가장자리를 스친 것보다 앞선다
+    const score = Math.sqrt(d2) / radius + cam.pz * DEPTH_TIE;
     if (score < bestScore) {
       bestScore = score;
       best = i;
