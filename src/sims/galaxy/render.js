@@ -8,6 +8,8 @@
  * 공유해야 색이 어긋나지 않는다.
  */
 
+import { drawSkyCanvas } from './sky.js';
+
 export function createRenderer(sprites) {
   let bg = null;
   let bgW = 0;
@@ -30,7 +32,7 @@ export function createRenderer(sprites) {
 
   return {
     /** stats가 있으면 측정값을 채운다. 1단계의 목적이 이 숫자다 */
-    render(ctx, w, h, stars, nebulae, cam, values, stats) {
+    render(ctx, w, h, stars, nebulae, sky, cam, values, stats) {
       ensure(ctx, w, h);
 
       ctx.globalCompositeOperation = 'source-over';
@@ -38,6 +40,8 @@ export function createRenderer(sprites) {
       ctx.drawImage(bg, 0, 0, w, h);
 
       const t0 = performance.now();
+      // 그라디언트 위, 은하 아래. 순서가 곧 "배경"의 뜻이다
+      drawSkyCanvas(ctx, sky, cam, w, h, values.skyBright);
       ctx.globalCompositeOperation = 'lighter';
 
       const sizeK = values.starSize;
@@ -100,8 +104,9 @@ export function createRenderer(sprites) {
 }
 
 /**
- * 배경은 특징 없는 그라디언트만 둔다.
- * 별을 배경에 그려 넣으면 카메라를 돌릴 때 그것만 안 움직여서 3D가 깨진다.
+ * 여기 구워두는 것은 그라디언트뿐이다. 화면 좌표에 고정된 그림이라
+ * 카메라를 돌려도 안 움직인다 — 별을 여기 넣으면 3D가 깨지는 이유가 그것이다.
+ * 배경 별은 sky.js가 천구에 두고 매 프레임 다시 그린다.
  */
 function paintBackground(g, w, h) {
   g.fillStyle = '#01020a';

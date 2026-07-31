@@ -50,6 +50,7 @@ emergence/
 │       │   ├── system.js        항성계 후보·행성 생성
 │       │   ├── system-render.js 궤도 선·행성 레이어
 │       │   ├── sprites.js       구워둔 별·행성 스프라이트
+│       │   ├── sky.js           천구에 박힌 배경 별 (시차 없음)
 │       │   ├── tint.js          색온도 램프 (GPU·Canvas·HUD 공용)
 │       │   └── hud.js           축척 막대, 추적 중인 항성 제원
 │       ├── visualizer.js

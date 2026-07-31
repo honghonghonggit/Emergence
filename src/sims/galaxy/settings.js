@@ -100,6 +100,16 @@ export const settings = {
     hint: '행성이 어디를 도는지 보여준다. 끄면 행성만 떠 있다',
   },
 
+  skyCount: {
+    value: 1600, min: 0, max: 8000, step: 100,
+    label: '배경 별 수',
+    hint: '은하 밖 천구에 박힌 별. 0이면 은하 밖이 완전히 검다. 은하와 달리 돌지도 않고 다가가도 커지지 않는다',
+  },
+  skyBright: {
+    value: 0.55, min: 0, max: 1.5, step: 0.05,
+    label: '배경 별 밝기',
+    hint: '올리면 은하와 섞여 보이기 시작한다. 배경답게 보이는 한계가 대략 0.8이다',
+  },
   nebulaCount: {
     value: 140, min: 0, max: 600, step: 10,
     label: '성운 수',

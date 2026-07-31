@@ -17,6 +17,7 @@ import { createCamera } from './camera.js';
 import { generateDisk, generateNebulae } from './generate.js';
 import { drawHud, readFollow } from './hud.js';
 import { advanceAll, foldTime, positionOf, FOLD_AT } from './orbit.js';
+import { generateSky } from './sky.js';
 import { createSprites } from './sprites.js';
 import { createRenderer, drawStats } from './render.js';
 import { createGLRenderer } from './gl.js';
@@ -34,6 +35,8 @@ export default function createGalaxy() {
   // 성운은 궤도식이 별과 같지만 배열을 나눠 둔다.
   // 항성계 후보와 클릭 판정이 성운을 집으면 안 된다
   const nebulae = [];
+  // 배경 별. 은하에 속하지 않아서 궤도도 시차도 없다 (sky.js)
+  const sky = [];
   const candidates = [];
   const slots = createSlots(MAX_SLOTS);
   // moved는 드래그와 클릭을 가른다. 회전시키려고 누른 것을 선택으로 치면 안 된다
@@ -67,6 +70,11 @@ export default function createGalaxy() {
 
   function useGL(v) {
     return gl !== null && v.renderer === 'webgl';
+  }
+
+  function rebuildSky(v) {
+    generateSky(sky, v);
+    gl?.uploadSky(sky);
   }
 
   function rebuild(v) {
@@ -137,6 +145,7 @@ export default function createGalaxy() {
 
       const v = readValues(settings);
       resetCamera(v);
+      rebuildSky(v);
       rebuild(v);
     },
 
@@ -233,7 +242,7 @@ export default function createGalaxy() {
         gl.render(ctx, w, h, cam, v, phase, stats);
       } else {
         stats.mode = gl === null && v.renderer === 'webgl' ? 'Canvas 2D (WebGL 실패)' : 'Canvas 2D';
-        soft.render(ctx, w, h, stars, nebulae, cam, v, stats);
+        soft.render(ctx, w, h, stars, nebulae, sky, cam, v, stats);
       }
       layer.render(ctx, cam, slots, systemCount, v, lodAlpha, simTime);
       // 표식은 LOD와 무관하다. 은하 전경에서 클릭하고 날아가는 동안에도 보여야 한다
@@ -254,6 +263,12 @@ export default function createGalaxy() {
       if (key === 'renderer') {
         advanceAll(stars, phase, v);
         advanceAll(nebulae, phase, v);
+        return;
+      }
+
+      // 배경 별은 씨앗이 고정이라 수만 바꾸면 앞에서부터 같은 하늘이 다시 나온다
+      if (key === 'skyCount') {
+        rebuildSky(v);
         return;
       }
 
@@ -367,6 +382,7 @@ export default function createGalaxy() {
     destroy() {
       stars.length = 0;
       nebulae.length = 0;
+      sky.length = 0;
       candidates.length = 0;
       soft?.destroy();
       gl?.destroy();

@@ -14,6 +14,8 @@
  * 그 캔버스는 시뮬레이션만 아는 자원이라 destroy()에서 직접 정리한다.
  */
 
+import { createSkyProgram } from './sky.js';
+
 const FLOATS = 11; // a, aNorm, theta0, eccK, y, size, bright, soft, r, g, b
 const STRIDE = FLOATS * 4;
 
@@ -156,6 +158,9 @@ export function createGLRenderer() {
   const bgAspect = gl.getUniformLocation(bgProg, 'uAspect');
   const bgPos = gl.getAttribLocation(bgProg, 'aPos');
 
+  // 배경 별은 프로그램이 따로다. 궤도도 시차도 없어서 같은 셰이더에 넣을 것이 없다
+  const sky = createSkyProgram(gl, link, uniforms);
+
   const buffer = gl.createBuffer();
   const bgBuffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, bgBuffer);
@@ -249,6 +254,10 @@ export function createGLRenderer() {
       gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, count * FLOATS), gl.STATIC_DRAW);
     },
 
+    uploadSky(stars) {
+      sky?.upload(stars);
+    },
+
     render(ctx, w, h, cam, v, phase, stats) {
       const dpr = ctx.getTransform().a || 1;
       resize(w, h, dpr);
@@ -264,6 +273,10 @@ export function createGLRenderer() {
       // 발광은 전부 가산이다. 그리는 순서가 결과를 안 바꿔서 깊이 정렬이 필요 없다
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE);
+
+      // 배경 별이 먼저다. 가산이라 밝은 원반 위에서는 은하가 더해지면서 묻힌다
+      sky?.draw(cam, w, h, dpr, v.skyBright);
+
       gl.useProgram(prog);
 
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -312,6 +325,7 @@ export function createGLRenderer() {
     },
 
     destroy() {
+      sky?.destroy();
       gl.deleteBuffer(buffer);
       gl.deleteBuffer(bgBuffer);
       gl.deleteProgram(prog);
