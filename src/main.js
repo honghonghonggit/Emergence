@@ -51,6 +51,15 @@ canvasEl.addEventListener(
   { passive: false }, // preventDefault를 쓰려면 passive가 아니어야 한다
 );
 
+// F는 캔버스만 전체화면으로 만든다. 패널까지 같이 띄우면 틀어놓고 볼 때 방해가 된다.
+// 셸 기능이므로 시뮬레이션에 넘기기 전에 가로챈다 (나가는 건 F나 Esc)
+function toggleFullscreen() {
+  const stage = document.getElementById('stage');
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  // 사용자 제스처 밖에서 부르면 거부된다. keydown 안이라 통과하지만 실패해도 할 게 없다
+  else stage.requestFullscreen?.().catch(() => {});
+}
+
 window.addEventListener('keydown', (e) => {
   // 패널 컨트롤을 키보드로 조작하는 중이면 그 키는 시뮬레이션 것이 아니다
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
@@ -58,6 +67,10 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Space') {
     e.preventDefault();
     loop.toggle();
+    return;
+  }
+  if (e.key === 'f' || e.key === 'F') {
+    toggleFullscreen();
     return;
   }
   tabs.key(e.key, e);

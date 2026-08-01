@@ -90,6 +90,11 @@ body {
   height: 100%;
 }
 
+/* 전체화면일 때 #stage는 화면 전체를 받는다. 배경을 안 깔면 흰색이 비친다 */
+#stage:fullscreen {
+  background: var(--bg);
+}
+
 /* ---- 컨트롤 패널 ---- */
 
 #panel {
