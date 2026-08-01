@@ -1,16 +1,19 @@
 /**
  * 오디오 비주얼라이저.
  *
- * 1단계 — 소리를 실제로 받아서 가공 없이 막대로 그린다.
- * 신호 가공(로그 구간·비트 감지)과 입자 시각화는 다음 단계에서 얹는다.
+ * 2단계 — 로그 밴드 분할, 비대칭 스무딩, 비트 감지까지.
+ * 입자 시각화는 다음 단계에서 얹는다.
  */
 
 import { settings } from './settings.js';
 import { createAudioEngine } from './engine.js';
-import { drawBars, drawIdle } from './bars.js';
+import { createAnalysis } from './analysis.js';
+import { drawBands, drawIdle } from './bars.js';
+import { drawHud, drawBeatFlash } from './hud.js';
 
 export default function createAudio() {
   const engine = createAudioEngine();
+  const analysis = createAnalysis();
 
   let w = 0;
   let h = 0;
@@ -26,14 +29,15 @@ export default function createAudio() {
       // suspended 상태로 남아 파일을 골라도 소리가 안 난다. engine이 필요할 때 만든다
     },
 
-    update(dt, values) {
-      engine.setVolume(values.volume);
-      engine.setSmoothing(values.smoothing);
-      engine.setFft(Number(values.fftSize));
+    update(dt, v) {
+      engine.setVolume(v.volume);
+      engine.setSmoothing(v.smoothing);
+      engine.setFft(Number(v.fftSize));
       engine.sample();
+      if (engine.state.ready) analysis.update(dt, engine.freq, engine.sampleRate, v);
     },
 
-    render(ctx, values) {
+    render(ctx, v) {
       ctx.fillStyle = '#0d0f14';
       ctx.fillRect(0, 0, w, h);
 
@@ -43,11 +47,10 @@ export default function createAudio() {
         return;
       }
 
-      drawBars(ctx, w, h, engine.freq, engine.sampleRate, values.barGain);
-
-      ctx.fillStyle = '#7d8598';
-      ctx.font = '12px system-ui, sans-serif';
-      ctx.fillText(`${s.label}${s.playing ? '' : ' (일시정지)'}`, 6, 18);
+      const a = analysis.out;
+      drawBands(ctx, w, h, a, engine.freq, engine.sampleRate, v);
+      drawBeatFlash(ctx, w, h, a.pulse, v.flashStrength);
+      if (v.showHud) drawHud(ctx, w, h, a, s, v);
     },
 
     resize(width, height) {
@@ -56,12 +59,19 @@ export default function createAudio() {
     },
 
     onAction(key) {
-      if (key === 'mic') engine.useMic();
-      else if (key === 'playPause') engine.toggle();
+      if (key === 'mic') {
+        // 소스가 바뀌면 비트 히스토리는 이전 소스의 볼륨을 기억하고 있다. 버려야 한다
+        analysis.reset();
+        engine.useMic();
+      } else if (key === 'playPause') {
+        engine.toggle();
+      }
     },
 
     onFile(key, file) {
-      if (key === 'track') engine.loadFile(file);
+      if (key !== 'track') return;
+      analysis.reset();
+      engine.loadFile(file);
     },
 
     destroy() {

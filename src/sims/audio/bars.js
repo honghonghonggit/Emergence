@@ -1,48 +1,77 @@
 /**
- * 1단계 — 분석값을 있는 그대로 보여주는 막대 그래프.
+ * 스펙트럼 막대.
  *
- * 일부러 못생기게, 일부러 **가공 없이** 그린다. 여기서 확인할 것은 두 가지다.
- *   1. 소리가 실제로 들어오는가
- *   2. FFT 배열의 인덱스가 주파수와 선형이라는 것이 눈으로 보이는가
- * 2번이 2단계를 하는 이유다. 20~200Hz(킥·베이스)가 왼쪽 끝 몇 픽셀에 뭉쳐 있고
- * 화면의 오른쪽 절반은 거의 아무 일도 일어나지 않는다.
+ * 1단계에서는 FFT 배열을 그대로 그렸다. 그러면 킥·베이스가 사는 20~200Hz가
+ * 화면 왼쪽 1%에 뭉치고 오른쪽 절반은 거의 아무 일도 안 일어난다.
+ * 인덱스와 주파수가 선형인데 사람 귀는 로그로 듣기 때문이다.
+ *
+ * 지금은 analysis.js가 나눠준 로그 밴드를 그린다. '원시 스펙트럼 겹치기'를 켜면
+ * 그 선형 배열이 뒤에 회색으로 같이 깔려서 둘의 차이가 한 화면에 보인다.
  */
 
-// 눈금을 찍을 주파수. 저역이 얼마나 좁은 자리에 몰리는지 보이라고 촘촘히 잡았다
-const TICKS = [50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
+const AXIS_H = 24;
+// 로그 축에 눈금을 찍을 주파수
+const TICKS = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
 
-export function drawBars(ctx, w, h, freq, sampleRate, gain) {
-  const base = h - 26; // 아래 26px은 주파수 눈금 자리
+export function drawBands(ctx, w, h, a, freq, sampleRate, v) {
+  const base = h - AXIS_H;
+  if (v.showRaw) drawRaw(ctx, w, base, freq);
 
-  // 배열 길이가 화면 폭보다 클 수 있다. 한 열에 여러 빈이 겹치면 최댓값을 쓴다.
-  // 평균을 내면 좁고 뾰족한 피크가 뭉개져서 안 보인다
-  const cols = Math.min(freq.length, Math.max(1, Math.floor(w)));
-  const colW = w / cols;
+  const n = a.count;
+  if (n === 0) return;
+  const slot = w / n;
+  const gap = slot > 6 ? 2 : slot > 3 ? 1 : 0;
 
-  for (let c = 0; c < cols; c += 1) {
-    const from = Math.floor((c * freq.length) / cols);
-    const to = Math.max(from + 1, Math.floor(((c + 1) * freq.length) / cols));
+  for (let i = 0; i < n; i += 1) {
+    const level = a.bands[i];
+    const x = i * slot;
 
-    let peak = 0;
-    for (let i = from; i < to; i += 1) if (freq[i] > peak) peak = freq[i];
+    if (level > 0.002) {
+      const barH = level * base;
+      const t = i / Math.max(1, n - 1); // 밴드 위치(저역 0 → 고역 1)
+      ctx.fillStyle = barColor(t, level);
+      ctx.fillRect(x, base - barH, slot - gap, barH);
+    }
 
-    if (peak === 0) continue;
-    const level = Math.min(1, (peak / 255) * gain);
-    const barH = level * base;
-
-    // 낮으면 파랑, 높으면 흰 쪽으로. 색까지 config로 빼는 건 3단계에서 한다
-    const light = 45 + level * 45;
-    ctx.fillStyle = `hsl(${210 - level * 60} 85% ${light.toFixed(0)}%)`;
-    ctx.fillRect(c * colW, base - barH, Math.max(1, colW - (colW > 3 ? 1 : 0)), barH);
+    // 최고점 선. 막대가 꺼진 뒤에도 방금 어디까지 갔는지 남는다
+    if (v.peakFall > 0 && a.peaks[i] > 0.004) {
+      const py = base - a.peaks[i] * base;
+      ctx.fillStyle = 'rgba(223, 227, 236, 0.55)';
+      ctx.fillRect(x, py, slot - gap, 2);
+    }
   }
 
-  drawAxis(ctx, w, h, base, freq.length, sampleRate);
+  drawAxis(ctx, w, base, v.minHz, Math.min(v.maxHz, sampleRate / 2));
 }
 
-/** 인덱스 → 주파수는 nyquist를 배열 길이로 나눈 선형 관계다 */
-function drawAxis(ctx, w, h, base, bins, sampleRate) {
-  const nyquist = sampleRate / 2;
+/** 저역 파랑 → 중역 청록 → 고역 자홍. 세게 칠수록 밝아진다 */
+function barColor(t, level) {
+  const hue = 215 - t * 250; // 215 → -35 (=325, 자홍)
+  const light = 40 + level * 42;
+  return `hsl(${hue.toFixed(0)} 88% ${light.toFixed(0)}%)`;
+}
 
+/**
+ * 원시 FFT 배열을 같은 로그 축 위에 얹는다.
+ * 축이 로그라 왼쪽 몇 개 빈이 화면 절반을 차지하며 계단처럼 벌어진다.
+ * 그 계단이 곧 "저역에서는 FFT 해상도가 모자란다"는 사실이다.
+ */
+function drawRaw(ctx, w, base, freq) {
+  const n = freq.length;
+  const cols = Math.min(n, Math.max(1, Math.floor(w)));
+  ctx.fillStyle = 'rgba(125, 133, 152, 0.22)';
+  for (let c = 0; c < cols; c += 1) {
+    const a = Math.floor((c * n) / cols);
+    const b = Math.max(a + 1, Math.floor(((c + 1) * n) / cols));
+    let peak = 0;
+    for (let i = a; i < b; i += 1) if (freq[i] > peak) peak = freq[i];
+    if (peak === 0) continue;
+    const barH = (peak / 255) * base;
+    ctx.fillRect((c * w) / cols, base - barH, Math.max(1, w / cols), barH);
+  }
+}
+
+function drawAxis(ctx, w, base, minHz, maxHz) {
   ctx.strokeStyle = 'rgba(125, 133, 152, 0.35)';
   ctx.fillStyle = 'rgba(125, 133, 152, 0.9)';
   ctx.lineWidth = 1;
@@ -55,10 +84,14 @@ function drawAxis(ctx, w, h, base, bins, sampleRate) {
   ctx.lineTo(w, base + 0.5);
   ctx.stroke();
 
+  const lo = Math.log(minHz);
+  const hi = Math.log(maxHz);
+
   for (let i = 0; i < TICKS.length; i += 1) {
     const hz = TICKS[i];
-    if (hz > nyquist) break;
-    const x = (hz / nyquist) * w;
+    if (hz < minHz || hz > maxHz) continue;
+    // 밴드가 로그 간격이므로 눈금도 로그 위치에 찍어야 막대와 맞는다
+    const x = ((Math.log(hz) - lo) / (hi - lo)) * w;
 
     ctx.beginPath();
     ctx.moveTo(Math.round(x) + 0.5, base);
@@ -67,9 +100,8 @@ function drawAxis(ctx, w, h, base, bins, sampleRate) {
     ctx.fillText(hz >= 1000 ? `${hz / 1000}k` : String(hz), x, base + 8);
   }
 
-  ctx.textAlign = 'left';
-  ctx.fillText(`빈 ${bins}개 · ${Math.round(nyquist)}Hz까지 · 선형 축`, 6, h - 13);
   ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
 }
 
 /** 소스가 없을 때. 검은 화면만 있으면 고장인지 알 수 없다 */
