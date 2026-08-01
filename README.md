@@ -13,7 +13,7 @@ Canvas와 `requestAnimationFrame`만 쓰고, 물리 엔진이나 시각화 라�
 |---|---|---|---|---|
 | N-body 중력 | 입자 | 만유인력, 수치적분 | [docs/docs-nbody.md](./docs/docs-nbody.md) | 구현 완료 (스크린샷 미첨부) |
 | 은하 | 입자 | 3D 투영, 계층 시뮬레이션, LOD | [docs/docs-galaxy.md](./docs/docs-galaxy.md) | 구현 완료 (스크린샷 미첨부) |
-| 오디오 비주얼라이저 | 입자 | Web Audio API, FFT | [docs/visualizer.md](./docs/visualizer.md) | 진행 전 |
+| 오디오 비주얼라이저 | 입자 | Web Audio API, FFT | [docs/visualizer.md](./docs/visualizer.md) | 구현 완료 (스크린샷 미첨부) |
 | 폴링 샌드 | 격자 | 셀룰러 오토마타 | [docs/falling-sand.md](./docs/falling-sand.md) | 진행 전 |
 | 반응확산 | 격자 | Gray-Scott, GLSL | [docs/reaction-diffusion.md](./docs/reaction-diffusion.md) | 진행 전 |
 
@@ -53,7 +53,16 @@ emergence/
 │       │   ├── sky.js           천구에 박힌 배경 별 (시차 없음)
 │       │   ├── tint.js          색온도 램프 (GPU·Canvas·HUD 공용)
 │       │   └── hud.js           축척 막대, 추적 중인 항성 제원
-│       ├── visualizer.js
+│       ├── audio/
+│       │   ├── index.js         시뮬 인터페이스, 네 조각을 잇는 곳
+│       │   ├── settings.js      config 선언
+│       │   ├── engine.js        Web Audio 그래프와 생명주기 (소리는 전부 여기 안)
+│       │   ├── analysis.js      로그 밴드 분할, 비대칭 스무딩, 비트 감지
+│       │   ├── particles.js     소리를 힘으로 받는 입자계 (SoA)
+│       │   ├── stage.js         궤적 레이어, 점 스프라이트, 블룸
+│       │   ├── bars.js          로그 축 스펙트럼 막대
+│       │   ├── wave.js          파형 고리 (시간영역)
+│       │   └── hud.js           저·중·고 계기, 비트 배수와 임계선
 │       ├── falling-sand.js
 │       └── reaction-diffusion.js
 ├── docs/                    시뮬레이션별 구현 스펙
@@ -63,6 +72,14 @@ emergence/
 
 시뮬레이션은 전부 같은 인터페이스를 따른다. 셸은 어떤 시뮬레이션인지 모른 채
 `init` / `update` / `render` / `destroy`만 호출한다. 자세한 규약은 `CLAUDE.md` 참고.
+
+### 공통 조작
+
+| 키 | 하는 일 |
+|---|---|
+| `Space` | 프레임 루프 정지 / 재개 |
+| `F` | 캔버스만 전체화면 (다시 `F`나 `Esc`로 나감) |
+| `R` | 시뮬레이션마다 다름 — 대개 다시 만들기 |
 
 ---
 
