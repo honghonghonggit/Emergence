@@ -8,6 +8,7 @@ import { readValues } from './config.js';
  *
  * 선언 모양으로 어떤 컨트롤인지 정해진다.
  *   action 문자열이 있으면 → 버튼 (값이 없다. 누르면 onAction)
+ *   file 문자열이 있으면   → 파일 고르기 (값이 없다. 고르면 onFile)
  *   options 배열이 있으면  → 드롭다운
  *   value가 true/false면   → 체크박스
  *   그 외(숫자)            → 슬라이더
@@ -87,6 +88,34 @@ function buildRow(key, spec, values, sim) {
     row.append(button);
     if (spec.hint) row.append(hintOf(spec));
     // 값이 없으니 "기본값으로"가 되돌릴 것도 없다
+    return { row, set() {} };
+  }
+
+  // 파일도 값이 없다. 시뮬레이션이 <input type="file">을 직접 만들면
+  // "시뮬레이션은 DOM과 리스너를 건드리지 않는다"가 깨지므로 셸이 대신 받는다
+  if (spec.file) {
+    row.classList.add('ctrl-action-row');
+    const wrap = document.createElement('label');
+    wrap.className = 'ctrl-action ctrl-file';
+
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.id = `ctrl-${key}`;
+    if (spec.accept) input.accept = spec.accept;
+
+    const text = document.createElement('span');
+    text.textContent = spec.file;
+
+    input.addEventListener('change', () => {
+      const file = input.files?.[0];
+      // 같은 파일을 다시 골라도 change가 오게 비워둔다. 안 그러면 두 번째부터 먹통이다
+      input.value = '';
+      if (file) sim.onFile?.(key, file, values);
+    });
+
+    wrap.append(input, text);
+    row.append(wrap);
+    if (spec.hint) row.append(hintOf(spec));
     return { row, set() {} };
   }
 

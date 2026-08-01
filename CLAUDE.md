@@ -60,6 +60,7 @@ export default function createNbody() {
     onWheel(delta, x, y, event, config) {},  // 선택. 휠 (delta는 픽셀 단위)
     onKey(key, event, config) {},
     onAction(key, config) {},      // 선택. 패널 버튼이 눌렸을 때
+    onFile(key, file, config) {},  // 선택. 패널 파일 컨트롤에서 파일을 골랐을 때
     onConfigChange(key, value, config) {}, // 선택. 아래 참고
   };
 }
@@ -108,9 +109,12 @@ speed:  { value: 220, min: 0, max: 900, step: 10 }          // 슬라이더
 preset: { value: 'disk', options: [{ value, label }, ...] } // 드롭다운
 grid:   { value: false, on: '격자 표시' }                    // 체크박스
 zoomIn: { action: '＋ 확대' }                                // 버튼
+track:  { file: '오디오 파일 열기', accept: 'audio/*' }       // 파일 고르기
 ```
 
-버튼만 값이 없다. 값 객체에 키가 생기지 않고, 눌리면 `onAction(key, config)`가 불린다.
+버튼과 파일은 값이 없다. 값 객체에 키가 생기지 않고, 눌리면 `onAction(key, config)` /
+파일을 고르면 `onFile(key, file, config)`가 불린다. 시뮬레이션이 `<input type="file">`을
+직접 만들면 "리스너를 직접 붙이지 않는다"가 깨지므로 파일도 셸이 받아서 넘긴다.
 카메라 줌처럼 **시뮬레이션이 스스로도 바꾸는 값**은 슬라이더로 만들면 안 된다.
 패널 → 시뮬 단방향이라 휠로 줌한 뒤 슬라이더 값과 어긋난다.
 

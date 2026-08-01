@@ -203,6 +203,24 @@ body {
   background: var(--bg-panel);
 }
 
+/* label이 곧 버튼이다. 안의 input[type=file]은 숨기고 클릭만 위임받는다 */
+.ctrl-file {
+  display: block;
+  text-align: center;
+}
+
+.ctrl-file input {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0;
+}
+
+.ctrl-file:focus-within {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .ctrl-toggle {
   display: flex;
   align-items: center;
