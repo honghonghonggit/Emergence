@@ -51,7 +51,7 @@ export default function createSand() {
       // 칠하기는 프레임당 한 번이면 된다. 스텝마다 칠하면 갱신 속도를 올릴 때 같이 쏟아진다
       if (p.active) {
         const mat = p.erase ? EMPTY : Number(v.material);
-        world.line(p.px / scale, p.py / scale, p.x / scale, p.y / scale, v.brushSize, mat, v.brushFlow);
+        world.line(p.px / scale, p.py / scale, p.x / scale, p.y / scale, v.brushSize, mat, v.brushFlow, v);
         p.px = p.x;
         p.py = p.y;
       }

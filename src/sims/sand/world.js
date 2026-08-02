@@ -8,7 +8,7 @@
  * 이 파일은 DOM을 모른다. 그래야 node에서 그대로 돌려보고 성능을 잴 수 있다.
  */
 
-import { EMPTY, KINDS, K_SOLID, SHADES } from './materials.js';
+import { EMPTY, FIRE, KINDS, FLAMMABLE, K_SOLID, initialLife, initialShade } from './materials.js';
 import { stepCell } from './rules.js';
 
 export function createWorld() {
@@ -72,14 +72,14 @@ export function createWorld() {
     W.shade.fill(0);
   }
 
-  function put(i, mat) {
+  function put(i, mat, v) {
     W.cells[i] = mat;
-    W.life[i] = 0;
-    W.shade[i] = (Math.random() * SHADES) | 0;
+    W.life[i] = initialLife(mat, v);
+    W.shade[i] = initialShade(mat);
   }
 
   /** 원 하나를 칠한다. 좌표와 반지름 모두 칸 단위 */
-  function paint(cx, cy, radius, mat, flow) {
+  function paint(cx, cy, radius, mat, flow, v) {
     const r2 = radius * radius;
     const x0 = Math.max(0, Math.floor(cx - radius));
     const x1 = Math.min(cols - 1, Math.ceil(cx + radius));
@@ -96,11 +96,12 @@ export function createWorld() {
         const dx = x - cx;
         if (dx * dx + dy * dy > r2) continue;
         const i = base + x;
+        const here = W.cells[i];
         // 이미 뭔가 있는 칸은 덮지 않는다. 애써 쌓은 것을 지나가다 지우지 않게.
-        // 지우려면 지우개로 지운다
-        if (mat !== EMPTY && W.cells[i] !== EMPTY) continue;
+        // 지우려면 지우개로 지운다. 불만은 예외 — 탈 수 있는 것 위에 직접 붙일 수 있어야 한다
+        if (mat !== EMPTY && here !== EMPTY && !(mat === FIRE && FLAMMABLE[here])) continue;
         if (!solid && flow < 1 && Math.random() > flow) continue;
-        put(i, mat);
+        put(i, mat, v);
       }
     }
   }
@@ -109,14 +110,14 @@ export function createWorld() {
    * 이전 위치에서 지금 위치까지 이어서 칠한다.
    * 프레임당 한 번만 찍으면 빠르게 끌 때 점선이 된다.
    */
-  function line(x0, y0, x1, y1, radius, mat, flow) {
+  function line(x0, y0, x1, y1, radius, mat, flow, v) {
     const dx = x1 - x0;
     const dy = y1 - y0;
     const dist = Math.sqrt(dx * dx + dy * dy);
     const steps = Math.max(1, Math.ceil(dist / Math.max(0.5, radius * 0.5)));
     for (let s = 0; s <= steps; s += 1) {
       const t = s / steps;
-      paint(x0 + dx * t, y0 + dy * t, radius, mat, flow);
+      paint(x0 + dx * t, y0 + dy * t, radius, mat, flow, v);
     }
   }
 
