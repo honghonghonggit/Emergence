@@ -11,6 +11,8 @@
 
 export const EMPTY = 0;
 export const SAND = 1;
+export const WATER = 2;
+export const STONE = 3;
 
 export const K_EMPTY = 0;
 export const K_SOLID = 1;
@@ -22,6 +24,9 @@ export const K_FIRE = 5;
 export const MATERIALS = [
   { id: EMPTY, name: '지우개', kind: K_EMPTY, density: 1, rgb: [13, 15, 21], vary: 0 },
   { id: SAND, name: '모래', kind: K_POWDER, density: 5, rgb: [212, 176, 98], vary: 28 },
+  { id: WATER, name: '물', kind: K_LIQUID, density: 2, rgb: [56, 118, 206], vary: 16 },
+  // 돌은 밀도를 크게 줘서 어떤 물질도 밀어낼 수 없게 한다. 규칙에 예외를 두지 않으려는 것
+  { id: STONE, name: '돌', kind: K_SOLID, density: 99, rgb: [116, 121, 134], vary: 24 },
 ];
 
 /** 칸마다 갖는 명암 단계. 8로 고정한 이유는 render.js의 << 3 참고 */
