@@ -106,7 +106,7 @@ export const settings = {
   },
 
   skyCount: {
-    value: 1600, min: 0, max: 8000, step: 100,
+    value: 5000, min: 0, max: 8000, step: 100,
     label: '배경 별 수',
     hint: '은하 밖 천구에 박힌 별. 0이면 은하 밖이 완전히 검다. 은하와 달리 돌지도 않고 다가가도 커지지 않는다',
   },
