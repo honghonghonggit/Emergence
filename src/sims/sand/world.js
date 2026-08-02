@@ -8,12 +8,28 @@
  * 이 파일은 DOM을 모른다. 그래야 node에서 그대로 돌려보고 성능을 잴 수 있다.
  */
 
-import { EMPTY, FIRE, KINDS, FLAMMABLE, K_SOLID, initialLife, initialShade } from './materials.js';
+import {
+  EMPTY,
+  FIRE,
+  KINDS,
+  FLAMMABLE,
+  RESTLESS,
+  K_SOLID,
+  initialLife,
+  initialShade,
+} from './materials.js';
 import { stepCell } from './rules.js';
 
 export function createWorld() {
   let cols = 0;
   let rows = 0;
+
+  // 다 가라앉은 격자를 매 스텝 전부 훑을 이유가 없다. 뭔가 바뀐 행과 그 위아래만 본다.
+  // 행 단위인 이유는 이 시뮬레이션의 움직임이 거의 세로라서다 — 칸 단위로 관리하면
+  // 표시를 유지하는 비용이 아끼는 비용을 넘는다
+  let dirty = new Uint8Array(0);
+  let pending = new Uint8Array(0);
+  let activeRows = 0;
 
   // 규칙이 매 칸 읽는 것들. 한 객체에 모아 두고 그대로 넘긴다
   const W = {
@@ -23,7 +39,29 @@ export function createWorld() {
     life: new Uint16Array(0), // 불의 남은 수명, 산의 남은 양. 물질마다 뜻이 다르다
     shade: new Uint8Array(0), // 0~7. 칸이 움직일 때 같이 따라다녀야 알갱이가 반짝이지 않는다
     moved: new Uint8Array(0),
+    touch,
   };
+
+  /**
+   * 이 칸 주변을 다시 보게 표시한다. 격자에 쓰는 곳(move·set·put)이 전부 이걸 부른다.
+   *
+   * 지금 도는 스텝과 다음 스텝 양쪽에 건다. 칠하기는 스텝 밖에서 일어나기 때문에
+   * 한쪽만 표시하면 방금 뿌린 모래가 어느 배열에 표시됐는지에 따라 한 스텝씩 늦는다.
+   */
+  function touch(i) {
+    const y = (i / cols) | 0;
+    const lo = y > 0 ? y - 1 : 0;
+    const hi = y + 1 < rows ? y + 1 : rows - 1;
+    for (let k = lo; k <= hi; k += 1) {
+      dirty[k] = 1;
+      pending[k] = 1;
+    }
+  }
+
+  function wake() {
+    dirty.fill(1);
+    pending.fill(1);
+  }
 
   function allocate(c, r) {
     cols = c;
@@ -35,6 +73,9 @@ export function createWorld() {
     W.life = new Uint16Array(n);
     W.shade = new Uint8Array(n);
     W.moved = new Uint8Array(n);
+    dirty = new Uint8Array(r);
+    pending = new Uint8Array(r);
+    wake();
   }
 
   /**
@@ -70,12 +111,14 @@ export function createWorld() {
     W.cells.fill(0);
     W.life.fill(0);
     W.shade.fill(0);
+    wake();
   }
 
   function put(i, mat, v) {
     W.cells[i] = mat;
     W.life[i] = initialLife(mat, v);
     W.shade[i] = initialShade(mat);
+    touch(i);
   }
 
   /** 원 하나를 칠한다. 좌표와 반지름 모두 칸 단위 */
@@ -125,9 +168,13 @@ export function createWorld() {
     W.moved.fill(0);
     const cells = W.cells;
     const moved = W.moved;
+    let active = 0;
 
     // 함정 1: 위에서부터 훑으면 옮긴 칸을 같은 스텝에 또 검사해서 한 번에 바닥까지 떨어진다
     for (let y = rows - 1; y >= 0; y -= 1) {
+      if (!dirty[y]) continue; // 아무도 안 건드린 행은 이번에도 결과가 같다
+      active += 1;
+
       // 함정 2: 순회 방향이 고정이면 더미가 한쪽으로 기운다
       const flip = Math.random() < 0.5;
       const base = y * cols;
@@ -138,9 +185,16 @@ export function createWorld() {
         if (m === EMPTY) continue;
         if (moved[i]) continue; // 함정 3: 한 스텝에 두 번 움직이지 않게
         if (KINDS[m] === K_SOLID) continue; // 안 움직이는 물질은 볼 것도 없다
+        if (RESTLESS[m]) touch(i); // 수명이 도는 물질은 아무도 안 건드려도 계속 봐야 한다
         stepCell(W, x, y, i, m, v);
       }
     }
+
+    const done = dirty;
+    dirty = pending;
+    pending = done;
+    pending.fill(0);
+    activeRows = active;
   }
 
   /** 차 있는 칸 수. 계기판용이라 매 프레임 부르지 않는다 */
@@ -159,6 +213,11 @@ export function createWorld() {
     get rows() {
       return rows;
     },
+    /** 이번 스텝에 실제로 훑은 행 수. 최적화가 먹고 있는지 보는 창 */
+    get activeRows() {
+      return activeRows;
+    },
+    wake,
     reshape,
     clear,
     paint,

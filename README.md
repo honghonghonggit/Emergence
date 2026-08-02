@@ -14,7 +14,7 @@ Canvas와 `requestAnimationFrame`만 쓰고, 물리 엔진이나 시각화 라�
 | N-body 중력 | 입자 | 만유인력, 수치적분 | [docs/docs-nbody.md](./docs/docs-nbody.md) | 구현 완료 (스크린샷 미첨부) |
 | 은하 | 입자 | 3D 투영, 계층 시뮬레이션, LOD | [docs/docs-galaxy.md](./docs/docs-galaxy.md) | 구현 완료 (스크린샷 미첨부) |
 | 오디오 비주얼라이저 | 입자 | Web Audio API, FFT | [docs/visualizer.md](./docs/visualizer.md) | 구현 완료 (스크린샷 미첨부) |
-| 폴링 샌드 | 격자 | 셀룰러 오토마타 | [docs/falling-sand.md](./docs/falling-sand.md) | 진행 전 |
+| 폴링 샌드 | 격자 | 셀룰러 오토마타 | [docs/falling-sand.md](./docs/falling-sand.md) | 구현 완료 (스크린샷 미첨부) |
 | 반응확산 | 격자 | Gray-Scott, GLSL | [docs/reaction-diffusion.md](./docs/reaction-diffusion.md) | 진행 전 |
 
 **입자 방식**은 객체 리스트를 만들어 각자 위치·속도를 갖게 하고 도형으로 그린다.
@@ -63,7 +63,14 @@ emergence/
 │       │   ├── bars.js          로그 축 스펙트럼 막대
 │       │   ├── wave.js          파형 고리 (시간영역)
 │       │   └── hud.js           저·중·고 계기, 비트 배수와 임계선
-│       ├── falling-sand.js
+│       ├── sand/
+│       │   ├── index.js         시뮬 인터페이스, 프레임과 스텝의 시간 차이 흡수
+│       │   ├── settings.js      config 선언
+│       │   ├── materials.js     물질 표 (종류·밀도·가연성)와 구운 색표
+│       │   ├── world.js         격자 상태, 칠하기, 순회, 더티 행. DOM을 모른다
+│       │   ├── rules.js         칸 하나가 한 스텝에 하는 일
+│       │   ├── render.js        ImageData → 오프스크린 → drawImage
+│       │   └── hud.js           격자 크기, 갱신 ms, 활성 행
 │       └── reaction-diffusion.js
 ├── docs/                    시뮬레이션별 구현 스펙
 ├── CLAUDE.md

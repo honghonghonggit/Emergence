@@ -63,6 +63,8 @@ export function move(W, i, j) {
   // 두 칸 다 이번 스텝은 끝이다. 표시하지 않으면 순회 방향에 따라 한 스텝에 두 번 움직인다
   moved[i] = 1;
   moved[j] = 1;
+  W.touch(i);
+  W.touch(j);
 }
 
 /** 칸 하나를 다른 물질로 바꾼다. 반응(연소·응결·용해)은 전부 이걸 쓴다 */
@@ -70,6 +72,7 @@ export function set(W, i, mat, life, shade) {
   W.cells[i] = mat;
   W.life[i] = life;
   W.shade[i] = shade;
+  W.touch(i);
 }
 
 export function stepCell(W, x, y, i, m, v) {
@@ -174,6 +177,7 @@ function gas(W, x, y, i, m) {
  */
 function fire(W, x, y, i, v) {
   const { cols, rows, cells, life, moved } = W;
+  let fuel = false;
 
   for (let d = 0; d < 4; d += 1) {
     const nx = x + DX[d];
@@ -189,7 +193,9 @@ function fire(W, x, y, i, v) {
       return;
     }
 
-    if (FLAMMABLE[t] && Math.random() < v.burnChance) {
+    if (!FLAMMABLE[t]) continue;
+    fuel = true;
+    if (Math.random() < v.burnChance) {
       set(W, j, FIRE, initialLife(FIRE, v), 7);
       moved[j] = 1; // 붙자마자 같은 스텝에 또 번지면 불이 순식간에 전부 퍼진다
     }
@@ -203,8 +209,11 @@ function fire(W, x, y, i, v) {
   life[i] = l - 1;
   W.shade[i] = lifeShade(l, v.fireLife);
 
-  // 위가 비면 가끔 위로 핥는다. 불꽃이 넘실거리는 건 이 확률 하나다
-  if (y > 0 && cells[i - cols] === EMPTY && Math.random() < v.fireRise) move(W, i, i - cols);
+  // 연료를 물고 있으면 떠오르지 않는다. 안 그러면 나무 위에 놓은 불이 붙기도 전에
+  // 위로 날아가 허공에서 혼자 꺼진다. 연료가 다 타서 없어진 불만 넘실거리며 올라간다
+  if (!fuel && y > 0 && cells[i - cols] === EMPTY && Math.random() < v.fireRise) {
+    move(W, i, i - cols);
+  }
 }
 
 /** 증기는 수명이 다하면 물로 돌아간다. 그래야 끓인 물이 사라지지 않는다 */

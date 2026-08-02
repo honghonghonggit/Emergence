@@ -36,9 +36,10 @@ export const MATERIALS = [
   { id: WOOD, name: '나무', kind: K_SOLID, density: 99, rgb: [126, 86, 48], vary: 20, flammable: true },
   { id: OIL, name: '기름', kind: K_LIQUID, density: 1.6, rgb: [108, 76, 136], vary: 18, flammable: true },
   // 불과 증기는 명암을 무작위로 주지 않는다. 남은 수명이 곧 색이라 rules가 매 스텝 써넣는다
-  { id: FIRE, name: '불', kind: K_FIRE, density: 0.1, ramp: [[118, 26, 12], [255, 244, 190]] },
-  { id: STEAM, name: '증기', kind: K_GAS, density: 0.2, ramp: [[92, 102, 116], [198, 210, 224]] },
-  { id: ACID, name: '산', kind: K_LIQUID, density: 2.1, rgb: [146, 224, 72], vary: 20 },
+  // restless: 아무도 안 건드려도 스스로 변하는 물질. 더티 행 최적화가 이들을 재우면 안 된다
+  { id: FIRE, name: '불', kind: K_FIRE, density: 0.1, restless: true, ramp: [[118, 26, 12], [255, 244, 190]] },
+  { id: STEAM, name: '증기', kind: K_GAS, density: 0.2, restless: true, ramp: [[92, 102, 116], [198, 210, 224]] },
+  { id: ACID, name: '산', kind: K_LIQUID, density: 2.1, restless: true, rgb: [146, 224, 72], vary: 20 },
 ];
 
 /** 칸마다 갖는 명암 단계. 8로 고정한 이유는 render.js의 << 3 참고 */
@@ -48,10 +49,17 @@ export const KINDS = Uint8Array.from(MATERIALS, (m) => m.kind);
 export const DENSITY = Float32Array.from(MATERIALS, (m) => m.density);
 export const FLAMMABLE = Uint8Array.from(MATERIALS, (m) => (m.flammable ? 1 : 0));
 
+/** 수명이 도는 물질. 이웃이 조용해도 매 스텝 봐야 한다 */
+export const RESTLESS = Uint8Array.from(MATERIALS, (m) => (m.restless ? 1 : 0));
+
 /** 산이 녹일 수 있는 것. 고체와 가루만이고, 내산성인 돌은 뺀다 (그래야 산을 담아둘 그릇이 있다) */
 export const DISSOLVABLE = Uint8Array.from(MATERIALS, (m) =>
   !m.acidProof && (m.kind === K_SOLID || m.kind === K_POWDER) ? 1 : 0,
 );
+
+/** id로 찾는 이름표. 계기판이 쓴다 */
+export const NAMES = [];
+for (const m of MATERIALS) NAMES[m.id] = m.name;
 
 /** 드롭다운용. select의 값은 언제나 문자열로 돌아오므로 value도 문자열로 둔다 */
 export const MATERIAL_OPTIONS = MATERIALS.map((m) => ({ value: String(m.id), label: m.name }));
