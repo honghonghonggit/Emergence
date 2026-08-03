@@ -2,6 +2,7 @@ import createNbody from './nbody.js';
 import createGalaxy from './galaxy/index.js';
 import createAudio from './audio/index.js';
 import createSand from './sand/index.js';
+import createReaction from './reaction/index.js';
 
 /**
  * 셸이 아는 유일한 시뮬레이션 정보.
@@ -15,4 +16,5 @@ export const sims = [
   { id: 'galaxy', name: '은하', create: createGalaxy },
   { id: 'audio', name: '오디오 비주얼라이저', create: createAudio },
   { id: 'sand', name: '폴링 샌드', create: createSand },
+  { id: 'reaction', name: '반응확산', create: createReaction },
 ];
