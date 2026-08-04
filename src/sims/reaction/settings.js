@@ -46,6 +46,18 @@ export const settings = {
     hint: '1을 넘기면 발산해서 화면이 터지므로 위쪽을 1로 막아뒀다. 내리면 느린 화면이 된다',
   },
 
+  // ---- 붓 ----
+  brushSize: {
+    value: 10, min: 1, max: 60, step: 1,
+    label: '붓 크기',
+    hint: '칸 단위 반지름. 화면에서의 크기는 아래 "한 칸의 픽셀"을 곱한 만큼이다',
+  },
+  brushStrength: {
+    value: 0.9, min: 0.05, max: 1, step: 0.05,
+    label: '붓 세기',
+    hint: '1이면 씨앗과 같은 상태를 그대로 찍는다. 내리면 살짝 흔들기만 해서 무늬가 자라다 말기도 한다',
+  },
+
   // ---- 격자 ----
   gridScale: {
     value: 3, min: 1, max: 10, step: 1,

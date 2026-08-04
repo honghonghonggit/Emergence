@@ -122,6 +122,48 @@ export function createField() {
     F.b = b;
   }
 
+  /**
+   * 원 하나를 찍는다. 뿌리기는 A=0,B=1로, 지우기는 A=1,B=0으로 끌어당긴다.
+   * 씨앗과 같은 상태를 손으로 놓는 것이라 새 규칙이 필요 없다.
+   *
+   * 가장자리를 딱 잘라 칠하면 원의 계단이 그대로 무늬의 씨앗이 되어
+   * 붓 자국이 몇 분 뒤까지 남는다. 중심에서 멀수록 약하게 섞는다.
+   */
+  function paint(cx, cy, radius, strength, erase) {
+    const ta = erase ? 1 : 0;
+    const tb = erase ? 0 : 1;
+    const r = Math.max(1, radius);
+    const x0 = Math.max(0, Math.ceil(cx - r));
+    const x1 = Math.min(cols - 1, Math.floor(cx + r));
+    const y0 = Math.max(0, Math.ceil(cy - r));
+    const y1 = Math.min(rows - 1, Math.floor(cy + r));
+
+    for (let y = y0; y <= y1; y += 1) {
+      const dy = y - cy;
+      for (let x = x0; x <= x1; x += 1) {
+        const dx = x - cx;
+        const d = Math.sqrt(dx * dx + dy * dy) / r;
+        if (d > 1) continue;
+        const t = strength * (1 - d * d);
+        const i = y * cols + x;
+        a[i] += (ta - a[i]) * t;
+        b[i] += (tb - b[i]) * t;
+      }
+    }
+  }
+
+  /** 마우스가 빠르게 지나가면 프레임 사이가 비어 점선이 된다. 사이를 채워 긋는다 */
+  function line(x0, y0, x1, y1, radius, strength, erase) {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const dist = Math.hypot(dx, dy);
+    const steps = Math.max(1, Math.ceil(dist / Math.max(1, radius * 0.4)));
+    for (let s = 1; s <= steps; s += 1) {
+      const u = s / steps;
+      paint(x0 + dx * u, y0 + dy * u, radius, strength, erase);
+    }
+  }
+
   /** 계기판용. 색이 켜지기 시작하는 값을 넘은 칸의 수 */
   function count(threshold) {
     let n = 0;
@@ -139,6 +181,8 @@ export function createField() {
     },
     reshape,
     seed,
+    paint,
+    line,
     step,
     count,
     destroy() {
