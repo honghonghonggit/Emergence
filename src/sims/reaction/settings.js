@@ -58,6 +58,21 @@ export const settings = {
     hint: '1이면 씨앗과 같은 상태를 그대로 찍는다. 내리면 살짝 흔들기만 해서 무늬가 자라다 말기도 한다',
   },
 
+  // ---- 엔진 ----
+  engine: {
+    value: 'cpu',
+    options: [
+      { value: 'cpu', label: 'CPU (Float32Array)' },
+      { value: 'gpu', label: 'GPU (WebGL 셰이더)' },
+    ],
+    label: '계산 엔진',
+    hint: '같은 식을 배열로 도는가 프래그먼트 셰이더로 도는가. 바꿔도 지금 무늬는 그대로 넘어간다',
+  },
+  verify: {
+    action: 'CPU와 대조',
+    hint: '같은 씨앗에서 두 엔진을 200스텝 돌려 차이를 잰다. 도는 동안 잠깐 멈추고, 표는 콘솔에 나온다',
+  },
+
   // ---- 격자 ----
   gridScale: {
     value: 3, min: 1, max: 10, step: 1,

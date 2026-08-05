@@ -15,7 +15,7 @@ Canvas와 `requestAnimationFrame`만 쓰고, 물리 엔진이나 시각화 라�
 | 은하 | 입자 | 3D 투영, 계층 시뮬레이션, LOD | [docs/docs-galaxy.md](./docs/docs-galaxy.md) | 구현 완료 (스크린샷 미첨부) |
 | 오디오 비주얼라이저 | 입자 | Web Audio API, FFT | [docs/visualizer.md](./docs/visualizer.md) | 구현 완료 (스크린샷 미첨부) |
 | 폴링 샌드 | 격자 | 셀룰러 오토마타 | [docs/falling-sand.md](./docs/falling-sand.md) | 구현 완료 (스크린샷 미첨부) |
-| 반응확산 | 격자 | Gray-Scott, GLSL | [docs/reaction-diffusion.md](./docs/reaction-diffusion.md) | CPU 구현 완료 (GPU 진행 전) |
+| 반응확산 | 격자 | Gray-Scott, GLSL | [docs/reaction-diffusion.md](./docs/reaction-diffusion.md) | CPU·GPU 구현 완료 (성능 비교 전) |
 
 **입자 방식**은 객체 리스트를 만들어 각자 위치·속도를 갖게 하고 도형으로 그린다.
 **격자 방식**은 2D 배열을 만들어 매 프레임 모든 칸을 갱신하고 픽셀로 그린다.
@@ -72,12 +72,16 @@ emergence/
 │       │   ├── render.js        ImageData → 오프스크린 → drawImage
 │       │   └── hud.js           격자 크기, 갱신 ms, 활성 행
 │       └── reaction/
-│           ├── index.js         시뮬 인터페이스, 프리셋+미세조정 → f/k
+│           ├── index.js         시뮬 인터페이스, 프리셋+미세조정 → f/k, 엔진 전환
 │           ├── settings.js      config 선언
 │           ├── presets.js       검증된 f/k 조합
 │           ├── field.js         Float32Array 더블 버퍼, 라플라시안, 갱신식. DOM을 모른다
 │           ├── render.js        B 농도 → ImageData → 오프스크린 → drawImage
-│           └── hud.js           실제로 쓰이는 f/k, 갱신 ms, fps
+│           ├── palette.js       색 램프. CPU는 Uint32 표, GPU는 256×1 텍스처로 같은 값
+│           ├── glsl.js          셰이더 원본 (스텝 · 붓 · 화면)
+│           ├── gpu.js           RGBA32F 텍스처 핑퐁. 못 만들면 null을 주고 CPU에 남는다
+│           ├── verify.js        같은 씨앗에서 두 엔진을 돌려 벌어지는 폭을 잰다
+│           └── hud.js           엔진, 실제로 쓰이는 f/k, 갱신 ms, fps
 ├── docs/                    시뮬레이션별 구현 스펙
 ├── CLAUDE.md
 └── README.md
