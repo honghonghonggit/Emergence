@@ -6,6 +6,7 @@
  *   render.js   B 농도 → ImageData → 오프스크린 → drawImage
  *   gpu.js      같은 식을 RGBA32F 텍스처 핑퐁으로. 만들 수 없으면 null
  *   verify.js   두 엔진을 나란히 돌려 벌어지는 폭을 잰다
+ *   bench.js    격자를 키워가며 두 엔진의 스텝 비용을 잰다
  *
  * CPU 격자는 GPU를 쓰는 동안에도 그대로 들고 있는다. 엔진을 바꿀 때 무늬를
  * 옮겨 담을 곳이자, 대조의 기준이 되는 쪽이라서다.
@@ -18,6 +19,7 @@ import { createField } from './field.js';
 import { createRenderer } from './render.js';
 import { createGpu } from './gpu.js';
 import { compare } from './verify.js';
+import { benchmark } from './bench.js';
 import { drawHud } from './hud.js';
 
 // 무늬 비율은 격자 전체를 훑는다. 계기판 숫자 하나 때문에 매 프레임 할 일은 아니다
@@ -43,7 +45,7 @@ export default function createReaction() {
   const m = { active: false, erase: false, x: 0, y: 0, px: 0, py: 0 };
   const info = {
     cols: 0, rows: 0, feed: 0, kill: 0, pattern: 0,
-    updateMs: 0, steps: 0, fps: 0, brush: 0, gpu: false, verify: '',
+    updateMs: 0, steps: 0, fps: 0, brush: 0, gpu: false, verify: '', bench: '',
   };
 
   function mix(v) {
@@ -182,6 +184,12 @@ export default function createReaction() {
       if (key === 'verify') {
         const g = ensureGpu();
         info.verify = g ? compare(field, g, mix(v)) : 'GPU를 쓸 수 없다';
+      }
+      if (key === 'bench') {
+        const g = ensureGpu();
+        info.bench = benchmark(field, g, mix(v), v.stepsPerFrame | 0);
+        // 벤치가 격자를 여러 번 갈아 끼웠다. 텍스처 안에는 마지막 크기의 쓰레기가 있다
+        if (onGpu) gpu.upload(field.grid.a, field.grid.b);
       }
     },
 

@@ -15,7 +15,7 @@ Canvas와 `requestAnimationFrame`만 쓰고, 물리 엔진이나 시각화 라�
 | 은하 | 입자 | 3D 투영, 계층 시뮬레이션, LOD | [docs/docs-galaxy.md](./docs/docs-galaxy.md) | 구현 완료 (스크린샷 미첨부) |
 | 오디오 비주얼라이저 | 입자 | Web Audio API, FFT | [docs/visualizer.md](./docs/visualizer.md) | 구현 완료 (스크린샷 미첨부) |
 | 폴링 샌드 | 격자 | 셀룰러 오토마타 | [docs/falling-sand.md](./docs/falling-sand.md) | 구현 완료 (스크린샷 미첨부) |
-| 반응확산 | 격자 | Gray-Scott, GLSL | [docs/reaction-diffusion.md](./docs/reaction-diffusion.md) | CPU·GPU 구현 완료 (성능 비교 전) |
+| 반응확산 | 격자 | Gray-Scott, GLSL | [docs/reaction-diffusion.md](./docs/reaction-diffusion.md) | 구현 완료 (스크린샷 미첨부) |
 
 **입자 방식**은 객체 리스트를 만들어 각자 위치·속도를 갖게 하고 도형으로 그린다.
 **격자 방식**은 2D 배열을 만들어 매 프레임 모든 칸을 갱신하고 픽셀로 그린다.
@@ -81,6 +81,7 @@ emergence/
 │           ├── glsl.js          셰이더 원본 (스텝 · 붓 · 화면)
 │           ├── gpu.js           RGBA32F 텍스처 핑퐁. 못 만들면 null을 주고 CPU에 남는다
 │           ├── verify.js        같은 씨앗에서 두 엔진을 돌려 벌어지는 폭을 잰다
+│           ├── bench.js         격자를 키워가며 두 엔진의 스텝 비용을 잰다
 │           └── hud.js           엔진, 실제로 쓰이는 f/k, 갱신 ms, fps
 ├── docs/                    시뮬레이션별 구현 스펙
 ├── CLAUDE.md

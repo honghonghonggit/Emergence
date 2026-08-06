@@ -17,17 +17,24 @@ export function drawHud(ctx, w, h, info) {
   ctx.font = '11px system-ui, sans-serif';
   ctx.textBaseline = 'middle';
 
-  // ---- 왼쪽 위: 붓과 조작 ----
+  // ---- 왼쪽 위: 붓과 조작, 그리고 버튼을 눌러 얻은 결과 ----
   ctx.textAlign = 'left';
+  const extra = (info.verify ? 1 : 0) + (info.bench ? 1 : 0);
   ctx.fillStyle = 'rgba(10, 12, 20, 0.55)';
-  ctx.fillRect(6, 4, 268, info.verify ? 49 : 34);
+  ctx.fillRect(6, 4, 268, 34 + extra * ROW);
   ctx.fillStyle = '#dfe3ec';
   ctx.fillText(`붓 ${info.brush}칸`, 12, 14);
   ctx.fillStyle = '#7d8598';
   ctx.fillText('드래그 뿌리기 · 우클릭 지우개 · R 다시 시작', 12, 29);
+  let ly = 44;
+  ctx.fillStyle = '#8fb7c9';
   if (info.verify) {
-    ctx.fillStyle = '#8fb7c9';
-    ctx.fillText(`CPU↔GPU  ${info.verify}`, 12, 44);
+    ctx.fillText(`CPU↔GPU  ${info.verify}`, 12, ly);
+    ly += ROW;
+  }
+  if (info.bench) {
+    ctx.fillText(`엔진 비교  ${info.bench}`, 12, ly);
+    ly += ROW;
   }
 
   // ---- 오른쪽 위: 지금 실제로 쓰이는 값과 비용 ----

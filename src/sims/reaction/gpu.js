@@ -63,6 +63,7 @@ export function createGpu() {
   let rows = 0;
   let src = 0;
   let staging = null; // 올리고 내릴 때 쓰는 RGBA 한 장. 프레임마다 만들지 않는다
+  const probe = new Float32Array(4); // finish()가 한 픽셀을 받아 오는 자리
 
   function free() {
     for (let i = 0; i < 2; i += 1) {
@@ -146,6 +147,19 @@ export function createGpu() {
         a[i] = staging[o];
         b[i] = staging[o + 1];
       }
+    },
+
+    /**
+     * GPU가 밀린 일을 다 끝낼 때까지 기다린다. 시간을 재는 자리에서만 부른다.
+     *
+     * gl.finish()는 드라이버가 흘려보내는 경우가 있어서 한 픽셀을 읽어 세운다.
+     * readPixels는 값을 손에 쥐어야 돌아올 수 있으니 확실하게 막힌다.
+     * 프레임 루프에서 부르면 CPU와 GPU가 번갈아 노는 꼴이 되므로 넣지 않는다.
+     */
+    finish() {
+      if (cols === 0) return;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo[src]);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, probe);
     },
 
     step(p, n) {
