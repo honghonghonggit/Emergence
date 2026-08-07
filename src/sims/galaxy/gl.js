@@ -14,6 +14,7 @@
  * 그 캔버스는 시뮬레이션만 아는 자원이라 destroy()에서 직접 정리한다.
  */
 
+import { linkProgram, uniformMap, loseContext } from '../../core/gl.js';
 import { createSkyProgram } from './sky.js';
 
 const FLOATS = 11; // a, aNorm, theta0, eccK, y, size, bright, soft, r, g, b
@@ -139,14 +140,14 @@ export function createGLRenderer() {
   const gl = canvas.getContext('webgl2', opts) || canvas.getContext('webgl', opts);
   if (!gl) return null;
 
-  const prog = link(gl, VERT, FRAG);
-  const bgProg = link(gl, BG_VERT, BG_FRAG);
+  const prog = linkProgram(gl, 'galaxy', VERT, FRAG);
+  const bgProg = linkProgram(gl, 'galaxy', BG_VERT, BG_FRAG);
   if (!prog || !bgProg) {
     loseContext(gl);
     return null;
   }
 
-  const u = uniforms(gl, prog, [
+  const u = uniformMap(gl, prog, [
     'uPhase', 'uCore', 'uArm', 'uTwist', 'uEcc',
     'uCamPos', 'uRight', 'uUp', 'uFwd', 'uFocal', 'uViewport', 'uDpr',
     'uStarSize', 'uExposure', 'uDepthFade', 'uFadeRef', 'uMaxSize',
@@ -159,7 +160,7 @@ export function createGLRenderer() {
   const bgPos = gl.getAttribLocation(bgProg, 'aPos');
 
   // 배경 별은 프로그램이 따로다. 궤도도 시차도 없어서 같은 셰이더에 넣을 것이 없다
-  const sky = createSkyProgram(gl, link, uniforms);
+  const sky = createSkyProgram(gl);
 
   const buffer = gl.createBuffer();
   const bgBuffer = gl.createBuffer();
@@ -338,45 +339,3 @@ export function createGLRenderer() {
   };
 }
 
-function link(gl, vertSrc, fragSrc) {
-  const vert = compile(gl, gl.VERTEX_SHADER, vertSrc);
-  const frag = compile(gl, gl.FRAGMENT_SHADER, fragSrc);
-  if (!vert || !frag) return null;
-
-  const prog = gl.createProgram();
-  gl.attachShader(prog, vert);
-  gl.attachShader(prog, frag);
-  gl.linkProgram(prog);
-  gl.deleteShader(vert);
-  gl.deleteShader(frag);
-
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-    console.warn('[galaxy] 셰이더 링크 실패:', gl.getProgramInfoLog(prog));
-    gl.deleteProgram(prog);
-    return null;
-  }
-  return prog;
-}
-
-function compile(gl, type, src) {
-  const shader = gl.createShader(type);
-  gl.shaderSource(shader, src);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    console.warn('[galaxy] 셰이더 컴파일 실패:', gl.getShaderInfoLog(shader));
-    gl.deleteShader(shader);
-    return null;
-  }
-  return shader;
-}
-
-function uniforms(gl, prog, names) {
-  const out = {};
-  for (const name of names) out[name] = gl.getUniformLocation(prog, name);
-  return out;
-}
-
-/** 탭을 오갈 때마다 컨텍스트가 쌓이면 브라우저가 오래된 것부터 강제로 뺏는다 */
-function loseContext(gl) {
-  gl.getExtension('WEBGL_lose_context')?.loseContext();
-}

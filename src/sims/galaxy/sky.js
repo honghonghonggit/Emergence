@@ -17,6 +17,7 @@
  * 씨앗을 고정한다. 슬라이더를 건드릴 때마다 하늘이 새로 뽑히면 그건 하늘이 아니다.
  */
 
+import { linkProgram, uniformMap } from '../../core/gl.js';
 import { starRGB } from './tint.js';
 
 const SEED = 0x5eed57a2;
@@ -177,11 +178,11 @@ const STRIDE = FLOATS * 4;
  * gl.js가 자기 컨텍스트를 넘겨준다. 캔버스도 블렌드 상태도 거기 것을 그대로 쓴다.
  * 여기서 챙기는 것은 프로그램과 버퍼뿐이라 destroy에서 그 둘만 지운다.
  */
-export function createSkyProgram(gl, link, uniforms) {
-  const prog = link(gl, VERT, FRAG);
+export function createSkyProgram(gl) {
+  const prog = linkProgram(gl, 'galaxy/sky', VERT, FRAG);
   if (!prog) return null;
 
-  const u = uniforms(gl, prog, ['uRight', 'uUp', 'uFwd', 'uFocal', 'uViewport', 'uDpr', 'uBright']);
+  const u = uniformMap(gl, prog, ['uRight', 'uUp', 'uFwd', 'uFocal', 'uViewport', 'uDpr', 'uBright']);
   const aDir = gl.getAttribLocation(prog, 'aDir');
   const aTint = gl.getAttribLocation(prog, 'aTint');
   const aSize = gl.getAttribLocation(prog, 'aSize');

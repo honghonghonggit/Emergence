@@ -12,8 +12,12 @@
  * 만들 수 없는 환경이면 null을 돌려준다. 부르는 쪽이 CPU에 남으면 된다.
  */
 
+import { linkProgram, uniformMap, loseContext } from '../../core/gl.js';
 import { QUAD_VERT, STEP_FRAG, BRUSH_FRAG, VIEW_FRAG } from './glsl.js';
 import { PALETTE_RGBA, LEVELS } from './palette.js';
+
+// 세 프로그램이 정점 속성을 같은 자리에 두게 못박는다. 그래야 정점 설정을 한 번만 한다
+const ATTRIBS = { aPos: 0 };
 
 export function createGpu() {
   const canvas = document.createElement('canvas');
@@ -25,29 +29,29 @@ export function createGpu() {
   // 8비트 텍스처로는 농도를 담을 수 없다. f와 k가 넷째 자리에서 갈리는데 한 칸이 1/255다.
   // 이 확장이 없으면 부동소수점 텍스처에 그릴 수가 없어서 시작조차 못 한다
   if (!gl.getExtension('EXT_color_buffer_float')) {
-    lose(gl);
+    loseContext(gl);
     return null;
   }
 
-  const stepProg = link(gl, QUAD_VERT, STEP_FRAG);
-  const brushProg = link(gl, QUAD_VERT, BRUSH_FRAG);
-  const viewProg = link(gl, QUAD_VERT, VIEW_FRAG);
+  const stepProg = linkProgram(gl, '반응확산', QUAD_VERT, STEP_FRAG, ATTRIBS);
+  const brushProg = linkProgram(gl, '반응확산', QUAD_VERT, BRUSH_FRAG, ATTRIBS);
+  const viewProg = linkProgram(gl, '반응확산', QUAD_VERT, VIEW_FRAG, ATTRIBS);
   if (!stepProg || !brushProg || !viewProg) {
-    lose(gl);
+    loseContext(gl);
     return null;
   }
 
-  const uStep = uniforms(gl, stepProg, ['uState', 'uTexel', 'uRate', 'uDt']);
-  const uBrush = uniforms(gl, brushProg, ['uState', 'uSize', 'uP0', 'uP1', 'uBrush', 'uTarget']);
-  const uView = uniforms(gl, viewProg, ['uState', 'uPalette', 'uRange']);
+  const uStep = uniformMap(gl, stepProg, ['uState', 'uTexel', 'uRate', 'uDt']);
+  const uBrush = uniformMap(gl, brushProg, ['uState', 'uSize', 'uP0', 'uP1', 'uBrush', 'uTarget']);
+  const uView = uniformMap(gl, viewProg, ['uState', 'uPalette', 'uRange']);
 
   // 화면을 덮는 삼각형 하나. 사각형 두 개보다 조각 하나 적다
   const quad = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, quad);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  // 세 프로그램 모두 aPos를 0번에 묶어뒀다(link 참고). 한 번 걸어두면 다시 건드릴 일이 없다
-  gl.enableVertexAttribArray(0);
-  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  // 세 프로그램 모두 aPos가 ATTRIBS로 같은 자리에 묶여 있다. 한 번 걸면 다시 건드릴 일이 없다
+  gl.enableVertexAttribArray(ATTRIBS.aPos);
+  gl.vertexAttribPointer(ATTRIBS.aPos, 2, gl.FLOAT, false, 0, 0);
 
   // 램프는 1번 유닛에 붙여두고 안 뗀다. 상태 텍스처만 0번에서 갈아 끼운다
   const palette = gl.createTexture();
@@ -208,7 +212,7 @@ export function createGpu() {
       staging = null;
       cols = 0;
       rows = 0;
-      lose(gl);
+      loseContext(gl);
     },
   };
 
@@ -228,47 +232,3 @@ function clampLinear(gl) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 }
 
-function link(gl, vertSrc, fragSrc) {
-  const vert = compile(gl, gl.VERTEX_SHADER, vertSrc);
-  const frag = compile(gl, gl.FRAGMENT_SHADER, fragSrc);
-  if (!vert || !frag) return null;
-
-  const prog = gl.createProgram();
-  gl.attachShader(prog, vert);
-  gl.attachShader(prog, frag);
-  // 세 프로그램이 같은 자리를 쓰게 못박는다. 그래야 정점 설정을 한 번만 한다
-  gl.bindAttribLocation(prog, 0, 'aPos');
-  gl.linkProgram(prog);
-  gl.deleteShader(vert);
-  gl.deleteShader(frag);
-
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-    console.warn('[반응확산] 셰이더 링크 실패:', gl.getProgramInfoLog(prog));
-    gl.deleteProgram(prog);
-    return null;
-  }
-  return prog;
-}
-
-function compile(gl, type, src) {
-  const shader = gl.createShader(type);
-  gl.shaderSource(shader, src);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    console.warn('[반응확산] 셰이더 컴파일 실패:', gl.getShaderInfoLog(shader));
-    gl.deleteShader(shader);
-    return null;
-  }
-  return shader;
-}
-
-function uniforms(gl, prog, names) {
-  const out = {};
-  for (const name of names) out[name] = gl.getUniformLocation(prog, name);
-  return out;
-}
-
-/** 탭을 오갈 때마다 컨텍스트가 쌓이면 브라우저가 오래된 것부터 강제로 뺏는다 */
-function lose(gl) {
-  gl.getExtension('WEBGL_lose_context')?.loseContext();
-}
