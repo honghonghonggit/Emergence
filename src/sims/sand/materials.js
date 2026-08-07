@@ -10,6 +10,8 @@
  * 따로 규칙을 쓰지 않아도 물 위로 뜬다.
  */
 
+import { packRGBA } from '../../core/pixels.js';
+
 export const EMPTY = 0;
 export const SAND = 1;
 export const WATER = 2;
@@ -91,7 +93,7 @@ export function lifeShade(life, max) {
  * 물질 × 명암 8단계를 미리 구운 색표.
  * 칸마다 색을 계산하면 12만 번이 되므로 렌더러는 이 배열만 읽는다.
  */
-export function buildPalette(littleEndian) {
+export function buildPalette() {
   const pal = new Uint32Array(MATERIALS.length * SHADES);
   for (const m of MATERIALS) {
     for (let s = 0; s < SHADES; s += 1) {
@@ -111,19 +113,10 @@ export function buildPalette(littleEndian) {
         g = m.rgb[1] + k;
         b = m.rgb[2] + k;
       }
-      pal[m.id * SHADES + s] = pack(r, g, b, littleEndian);
+      pal[m.id * SHADES + s] = packRGBA(clamp8(r), clamp8(g), clamp8(b));
     }
   }
   return pal;
-}
-
-function pack(r, g, b, littleEndian) {
-  const cr = clamp8(r);
-  const cg = clamp8(g);
-  const cb = clamp8(b);
-  return littleEndian
-    ? ((255 << 24) | (cb << 16) | (cg << 8) | cr) >>> 0
-    : ((cr << 24) | (cg << 16) | (cb << 8) | 255) >>> 0;
 }
 
 function clamp8(x) {

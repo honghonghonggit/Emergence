@@ -7,6 +7,8 @@
  * CPU는 Uint32 픽셀 표로, GPU는 256×1 텍스처로 같은 값을 받아 간다.
  */
 
+import { packRGBA } from '../../core/pixels.js';
+
 // 배경(B 없음) → 무늬 속(B 많음). 어두운 쪽을 길게 잡아야 무늬의 윤곽이 뚜렷하다
 const RAMP = [
   [0.0, 10, 12, 20],
@@ -17,13 +19,6 @@ const RAMP = [
 ];
 
 export const LEVELS = 256;
-
-// 픽셀 하나를 Uint32로 쓰는 게 R·G·B·A를 따로 쓰는 것보다 빠르다. 대신 바이트 순서를 탄다
-const LITTLE_ENDIAN = (() => {
-  const probe = new Uint8Array(4);
-  new Uint32Array(probe.buffer)[0] = 1;
-  return probe[0] === 1;
-})();
 
 export const PALETTE_RGBA = new Uint8Array(LEVELS * 4);
 export const PALETTE_U32 = new Uint32Array(LEVELS);
@@ -44,7 +39,5 @@ for (let i = 0; i < LEVELS; i += 1) {
   PALETTE_RGBA[i * 4 + 2] = b;
   PALETTE_RGBA[i * 4 + 3] = 255;
 
-  PALETTE_U32[i] = LITTLE_ENDIAN
-    ? (255 << 24) | (b << 16) | (g << 8) | r
-    : (r << 24) | (g << 16) | (b << 8) | 255;
+  PALETTE_U32[i] = packRGBA(r, g, b);
 }
