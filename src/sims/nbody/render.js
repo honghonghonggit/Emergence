@@ -6,16 +6,12 @@
  *   궤적  — 누적된다. destination-out으로 알파만 깎아서 배경을 건드리지 않는다
  *   천체  — 매 프레임. 발광은 가산 합성(lighter)이라 겹칠수록 밝아진다
  *
- * 발광에 매 프레임 createRadialGradient를 부르면 프레임 루프에서 객체를 만드는 것이
- * 되므로, 색 단계별로 스프라이트를 미리 구워두고 drawImage로 찍는다.
+ * 발광과 섬광 스프라이트는 sprites.js가 구워둔다. 여기서는 찍기만 한다.
  */
 
-const TAU = Math.PI * 2;
+import { createSprites } from './sprites.js';
 
-// 색 단계 수. 질량 t(0~1)를 이만큼으로 양자화해서 스프라이트를 공유한다
-const TINTS = 24;
-const GLOW_TEX = 128; // 발광 스프라이트 한 변
-const FLARE_TEX = 256;
+const TAU = Math.PI * 2;
 
 export function createRenderer() {
   let bg = null;
@@ -30,8 +26,7 @@ export function createRenderer() {
   let bgStars = -1;
   let bgNebula = -1;
 
-  const glows = new Array(TINTS).fill(null);
-  let flare = null;
+  const sprites = createSprites();
 
   function layer(w, h) {
     const c = document.createElement('canvas');
@@ -71,57 +66,6 @@ export function createRenderer() {
     }
   }
 
-  /** 질량 단계별 발광 스프라이트. 중심이 흰빛이고 가장자리로 갈수록 고유색이 남는다 */
-  function glowFor(t) {
-    const i = Math.min(TINTS - 1, Math.max(0, Math.round(t * (TINTS - 1))));
-    if (glows[i]) return glows[i];
-
-    const c = document.createElement('canvas');
-    c.width = GLOW_TEX;
-    c.height = GLOW_TEX;
-    const g = c.getContext('2d');
-
-    const mid = GLOW_TEX / 2;
-    const hue = 210 - (i / (TINTS - 1)) * 170;
-    const grad = g.createRadialGradient(mid, mid, 0, mid, mid, mid);
-    grad.addColorStop(0, `hsla(${hue} 100% 92% / 0.95)`);
-    grad.addColorStop(0.12, `hsla(${hue} 95% 72% / 0.55)`);
-    grad.addColorStop(0.35, `hsla(${hue} 90% 55% / 0.18)`);
-    grad.addColorStop(1, `hsla(${hue} 90% 45% / 0)`);
-    g.fillStyle = grad;
-    g.fillRect(0, 0, GLOW_TEX, GLOW_TEX);
-
-    glows[i] = c;
-    return c;
-  }
-
-  /** 밝은 별에 붙는 십자 섬광. 흰색으로 구워두고 가산 합성으로 얹는다 */
-  function flareTex() {
-    if (flare) return flare;
-
-    const c = document.createElement('canvas');
-    c.width = FLARE_TEX;
-    c.height = FLARE_TEX;
-    const g = c.getContext('2d');
-    const mid = FLARE_TEX / 2;
-
-    g.globalCompositeOperation = 'lighter';
-    for (let k = 0; k < 2; k += 1) {
-      // 가로 한 줄, 세로 한 줄. 가운데가 밝고 끝으로 갈수록 사라진다
-      const grad = k === 0
-        ? g.createLinearGradient(0, mid, FLARE_TEX, mid)
-        : g.createLinearGradient(mid, 0, mid, FLARE_TEX);
-      grad.addColorStop(0, 'rgba(255,255,255,0)');
-      grad.addColorStop(0.5, 'rgba(255,255,255,0.55)');
-      grad.addColorStop(1, 'rgba(255,255,255,0)');
-      g.fillStyle = grad;
-      if (k === 0) g.fillRect(0, mid - 1.5, FLARE_TEX, 3);
-      else g.fillRect(mid - 1.5, 0, 3, FLARE_TEX);
-    }
-
-    flare = c;
-    return c;
-  }
 
   return {
     render(ctx, w, h, bodies, values, drag) {
@@ -157,7 +101,7 @@ export function createRenderer() {
         const core = b.r * values.sizeScale;
         const reach = core * values.glowScale;
 
-        ctx.drawImage(glowFor(b.t), b.x - reach, b.y - reach, reach * 2, reach * 2);
+        ctx.drawImage(sprites.glowFor(b.t), b.x - reach, b.y - reach, reach * 2, reach * 2);
 
         // 별급으로 무거운 천체에만 섬광. 전부에 붙이면 화면이 하얗게 뜬다
         if (b.t >= 0.999 && values.flare > 0) {
@@ -165,7 +109,7 @@ export function createRenderer() {
           // 화면 절반만 한 스프라이트를 매 프레임 찍으면 채우기 비용이 급격히 는다
           const f = core * values.glowScale * 2.5;
           ctx.globalAlpha = values.flare;
-          ctx.drawImage(flareTex(), b.x - f, b.y - f, f * 2, f * 2);
+          ctx.drawImage(sprites.flareTex(), b.x - f, b.y - f, f * 2, f * 2);
           ctx.globalAlpha = 1;
         }
       }
@@ -219,8 +163,7 @@ export function createRenderer() {
       bg = null;
       trail = null;
       trailCtx = null;
-      flare = null;
-      glows.fill(null);
+      sprites.destroy();
     },
   };
 }
