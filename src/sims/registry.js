@@ -1,4 +1,4 @@
-import createNbody from './nbody.js';
+import createNbody from './nbody/index.js';
 import createGalaxy from './galaxy/index.js';
 import createAudio from './audio/index.js';
 import createSand from './sand/index.js';
