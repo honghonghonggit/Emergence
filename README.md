@@ -11,11 +11,11 @@ Canvas와 `requestAnimationFrame`만 쓰고, 물리 엔진이나 시각화 라�
 
 | 시뮬레이션 | 방식 | 핵심 개념 | 스펙 | 상태 |
 |---|---|---|---|---|
-| N-body 중력 | 입자 | 만유인력, 수치적분 | [docs/docs-nbody.md](./docs/docs-nbody.md) | 구현 완료 (스크린샷 미첨부) |
-| 은하 | 입자 | 3D 투영, 계층 시뮬레이션, LOD | [docs/docs-galaxy.md](./docs/docs-galaxy.md) | 구현 완료 (스크린샷 미첨부) |
-| 오디오 비주얼라이저 | 입자 | Web Audio API, FFT | [docs/visualizer.md](./docs/visualizer.md) | 구현 완료 (스크린샷 미첨부) |
-| 폴링 샌드 | 격자 | 셀룰러 오토마타 | [docs/falling-sand.md](./docs/falling-sand.md) | 구현 완료 (스크린샷 미첨부) |
-| 반응확산 | 격자 | Gray-Scott, GLSL | [docs/reaction-diffusion.md](./docs/reaction-diffusion.md) | 구현 완료 (스크린샷 미첨부) |
+| N-body 중력 | 입자 | 만유인력, Velocity Verlet | [docs/docs-nbody.md](./docs/docs-nbody.md) | 완료 |
+| 은하 | 입자 | 3D 투영, 계층 시뮬레이션, LOD | [docs/docs-galaxy.md](./docs/docs-galaxy.md) | 완료 |
+| 오디오 비주얼라이저 | 입자 | Web Audio API, FFT | [docs/visualizer.md](./docs/visualizer.md) | 완료 |
+| 폴링 샌드 | 격자 | 셀룰러 오토마타 | [docs/falling-sand.md](./docs/falling-sand.md) | 완료 |
+| 반응확산 | 격자 | Gray-Scott, GLSL | [docs/reaction-diffusion.md](./docs/reaction-diffusion.md) | 완료 (CPU·GPU) |
 
 **입자 방식**은 객체 리스트를 만들어 각자 위치·속도를 갖게 하고 도형으로 그린다.
 **격자 방식**은 2D 배열을 만들어 매 프레임 모든 칸을 갱신하고 픽셀로 그린다.
@@ -33,12 +33,18 @@ emergence/
 │   │   ├── canvas.js        캔버스 세팅, 리사이즈, DPR 대응
 │   │   ├── loop.js          프레임 루프, 일시정지, dt 관리
 │   │   ├── panel.js         컨트롤 패널 (config 선언에서 자동 생성)
+│   │   ├── config.js        선언 → 값 객체
+│   │   ├── gl.js            셰이더 컴파일·링크 (은하, 반응확산 공용)
+│   │   ├── pixels.js        격자 → ImageData → 오프스크린 (샌드, 반응확산 공용)
 │   │   └── tabs.js          탭 전환, 시뮬레이션 생명주기 관리
 │   └── sims/
 │       ├── registry.js      시뮬레이션 목록 (셸이 아는 유일한 시뮬 정보)
-│       ├── nbody.js
-│       ├── nbody-presets.js 초기 배치들
-│       ├── nbody-render.js  배경·궤적·발광 레이어
+│       ├── nbody/
+│       │   ├── index.js         시뮬 인터페이스, Verlet 적분
+│       │   ├── settings.js      config 선언
+│       │   ├── presets.js       초기 배치들
+│       │   ├── render.js        배경·궤적·발광 레이어
+│       │   └── sprites.js       구워둔 발광·섬광
 │       ├── galaxy/
 │       │   ├── index.js         시뮬 인터페이스, LOD 판정
 │       │   ├── settings.js      config 선언
@@ -46,6 +52,7 @@ emergence/
 │       │   ├── generate.js      별 분포 (지수 원반 + 벌지)
 │       │   ├── orbit.js         회전 곡선, 나선팔이 나오는 궤도식
 │       │   ├── gl.js            WebGL 점 스프라이트 (기본 경로)
+│       │   ├── glsl.js          셰이더 원본과 정점 버퍼 배치
 │       │   ├── render.js        Canvas 2D 경로 (비교용)
 │       │   ├── system.js        항성계 후보·행성 생성
 │       │   ├── system-render.js 궤도 선·행성 레이어
@@ -88,6 +95,10 @@ emergence/
 └── README.md
 ```
 
+시뮬레이션 다섯 개가 JS 파일 55개, 7,600줄쯤에 나뉘어 있다. 한 파일이 하나만
+하게 두고, "왜 이렇게 했는가"는 그 파일 맨 위에 적었다. 나중에 되짚을 일이
+생기는 곳은 대개 코드가 아니라 그 판단이었다.
+
 시뮬레이션은 전부 같은 인터페이스를 따른다. 셸은 어떤 시뮬레이션인지 모른 채
 `init` / `update` / `render` / `destroy`만 호출한다. 자세한 규약은 `CLAUDE.md` 참고.
 
@@ -121,6 +132,22 @@ chrome.exe --app=http://localhost:5173
 
 ---
 
+## 켰다면 이것부터
+
+스크린샷을 넣지 않았으므로, 각 탭에서 무엇을 보면 되는지 적어둔다.
+
+| 탭 | 해볼 것 |
+|---|---|
+| N-body 중력 | 빈 곳에서 **드래그해서 놓으면** 그 방향으로 천체를 던진다. 무거운 걸 던지면 원반이 통째로 헝클어진다 |
+| 은하 | 드래그로 돌리고 휠로 확대. 별 하나를 **클릭하면 따라간다** — 가까이 가면 항성계가 펼쳐진다 |
+| 오디오 비주얼라이저 | 패널에서 오디오 파일을 열면 소리가 입자를 민다. 비트에서 터진다 |
+| 폴링 샌드 | 물질을 골라 그린다. 기름은 물 위로 뜨고, 불은 나무를 타고 번진다 |
+| 반응확산 | 30초쯤 가만히 두면 무늬가 자란다. 드래그로 낙서한 뒤 기다리는 게 제일 재밌다 |
+
+공통으로 `Space`(정지), `F`(전체화면), `R`(다시 시작), 우클릭은 대개 지우기·삭제다.
+
+---
+
 ## 기술 스택
 
 - Vanilla JavaScript (ES 모듈)
@@ -136,8 +163,11 @@ chrome.exe --app=http://localhost:5173
 
 각 시뮬레이션은 아래를 모두 만족해야 "완료"로 친다.
 
-- [ ] 컨트롤 패널에서 주요 파라미터를 실시간 조절 가능
-- [ ] 마우스 인터랙션
-- [ ] 탭을 나갔다 돌아와도 정상 동작 (정리가 제대로 되는가)
-- [ ] 스크린샷 또는 GIF를 README에 첨부
-- [ ] `docs/`에 구현하면서 알게 된 것 추가 기록
+- [x] 컨트롤 패널에서 주요 파라미터를 실시간 조절 가능
+- [x] 마우스 인터랙션
+- [x] 탭을 나갔다 돌아와도 정상 동작 (정리가 제대로 되는가)
+- [x] `docs/`에 구현하면서 알게 된 것 추가 기록
+- [ ] ~~스크린샷 또는 GIF를 README에 첨부~~ — 안 하기로 함
+
+다섯 개 모두 만족한다. 스크린샷은 받는 사람이 실행해서 보는 편이 낫다고 판단해
+빼기로 했다 (`npm run dev` 한 줄이면 다섯 개가 다 돈다).

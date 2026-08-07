@@ -26,7 +26,6 @@ const PLANETS = [
 
 /** 스프라이트의 빛 방향. 그릴 때 이만큼 되돌려 회전시키면 항성 쪽을 보게 된다 */
 export const PLANET_LIGHT = (-3 * Math.PI) / 4;
-export const PLANET_KINDS = PLANETS.length;
 
 export function createSprites() {
   const stars = new Array(TINTS).fill(null);

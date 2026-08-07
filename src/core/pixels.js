@@ -12,7 +12,7 @@
  */
 
 // 픽셀 하나를 Uint32로 쓰는 게 R·G·B·A를 따로 쓰는 것보다 빠르다. 대신 바이트 순서를 탄다
-export const LITTLE_ENDIAN = (() => {
+const LITTLE_ENDIAN = (() => {
   const probe = new Uint8Array(4);
   new Uint32Array(probe.buffer)[0] = 1;
   return probe[0] === 1;
